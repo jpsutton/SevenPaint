@@ -1,0 +1,57 @@
+// Main window: ribbon, canvas, status bar and document commands.
+#pragma once
+
+#include <QMainWindow>
+
+#include <memory>
+
+class QLabel;
+
+namespace lp {
+
+class Actions;
+class CanvasView;
+class Editor;
+class Ribbon;
+class QtClipboardPort;
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
+
+    Editor *editor() const { return m_editor.get(); }
+    CanvasView *canvas() const { return m_canvas; }
+
+    bool openFile(const QString &path);
+    bool saveFile();
+    bool saveFileAs();
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private:
+    void buildActions();
+    void buildRibbon();
+    void buildStatusBar();
+    void connectEditor();
+    void updateTitle();
+    void updateStatus();
+    void newDocument();
+    bool confirmDiscard();
+    void refreshTheme();
+
+    std::unique_ptr<Editor> m_editor;
+    std::unique_ptr<Actions> m_actions;
+    std::unique_ptr<QtClipboardPort> m_clipboard;
+    CanvasView *m_canvas = nullptr;
+    Ribbon *m_ribbon = nullptr;
+    QLabel *m_statusPos = nullptr;
+    QLabel *m_statusSel = nullptr;
+    QLabel *m_statusSize = nullptr;
+    QLabel *m_statusFile = nullptr;
+    QLabel *m_statusZoom = nullptr;
+};
+
+} // namespace lp

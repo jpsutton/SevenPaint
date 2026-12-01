@@ -42,3 +42,8 @@ venv/
 /flatpak/build-dir/
 /flatpak/repo/
 *.flatpak
+
+# cmake / qt build trees
+/build-*/
+CMakeUserPresets.json
+compile_commands.json
