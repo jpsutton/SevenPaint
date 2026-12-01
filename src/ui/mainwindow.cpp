@@ -24,6 +24,7 @@
 #include "thumbnail.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -164,6 +165,9 @@ void MainWindow::buildActions()
     connect(m_actions->get(A::Paste), &QAction::triggered, this, &MainWindow::pasteClipboard);
     connect(m_actions->get(A::PasteFrom), &QAction::triggered, this, &MainWindow::pasteFromFile);
     connect(m_actions->get(A::SelectAll), &QAction::triggered, this, [this] { selSelectAll(*m_editor); });
+    connect(m_actions->get(A::SelectRect), &QAction::triggered, this, [this] { m_editor->tools().select(ToolId::SelectRect); });
+    connect(m_actions->get(A::SelectFree), &QAction::triggered, this, [this] { m_editor->tools().select(ToolId::SelectFree); });
+    connect(m_actions->get(A::InvertSelection), &QAction::triggered, this, [this] { selInvert(*m_editor); });
     connect(m_actions->get(A::DeleteSelection), &QAction::triggered, this, [this] { selDelete(*m_editor); });
     connect(m_actions->get(A::InvertColors), &QAction::triggered, m_editor.get(), &Editor::invert);
     connect(m_actions->get(A::Crop), &QAction::triggered, m_editor.get(), &Editor::crop);
@@ -216,6 +220,23 @@ void MainWindow::buildActions()
                  A::ThemeAuto, A::ThemeLight, A::ThemeDark }) {
         m_actions->get(a)->setCheckable(true);
     }
+    auto *themeGroup = new QActionGroup(this);
+    themeGroup->setExclusive(true);
+    for (A id : { A::ThemeAuto, A::ThemeLight, A::ThemeDark }) {
+        themeGroup->addAction(m_actions->get(id));
+    }
+    PlatformServices &platform = PlatformServices::instance();
+    m_actions->get(A::Scanner)->setEnabled(platform.canScan());
+    m_actions->get(A::Email)->setEnabled(platform.canSendEmail());
+    for (A id : { A::WallpaperFill, A::WallpaperTile, A::WallpaperCenter })
+        m_actions->get(id)->setEnabled(platform.canSetWallpaper());
+    if (!platform.canScan())
+        m_actions->get(A::Scanner)->setToolTip(QStringLiteral("No scanner is available"));
+    if (!platform.canSendEmail())
+        m_actions->get(A::Email)->setToolTip(QStringLiteral("No e-mail client is available"));
+    if (!platform.canSetWallpaper())
+        for (A id : { A::WallpaperFill, A::WallpaperTile, A::WallpaperCenter })
+            m_actions->get(id)->setToolTip(QStringLiteral("Setting the wallpaper is unavailable"));
     m_actions->get(A::ShowRulers)->setChecked(m_editor->state.showRulers);
     m_actions->get(A::ShowGrid)->setChecked(m_editor->state.showGrid);
     m_actions->get(A::ShowStatusBar)->setChecked(m_editor->state.showStatus);
