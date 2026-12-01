@@ -33,6 +33,7 @@ public:
 
     void updateView();
     void centerOnImagePoint(const QPointF &imagePos);
+    void syncViewInfo();
 
 signals:
     void zoomChanged(double zoom);

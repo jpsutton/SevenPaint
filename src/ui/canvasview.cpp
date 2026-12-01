@@ -56,7 +56,7 @@ CanvasView::CanvasView(Editor *editor, QWidget *parent)
                 viewport()->update(viewTransform().imageRectToWidget(QRectF(r)).toAlignedRect());
         });
         connect(m_editor, &Editor::zoomRequested, this, [this](double z, QPointF anchor) {
-            setZoom(z, anchor);
+            setZoom(z, anchor.x() < 0 ? anchor : imageToWidget(anchor));
         });
         connect(m_editor, &Editor::cursorChanged, this, &CanvasView::updateCursor);
         connect(m_editor, &Editor::uiStateChanged, this, &CanvasView::applyRulersVisibility);
@@ -141,7 +141,14 @@ void CanvasView::updateView()
     updateScrollBars();
     viewport()->update();
     updateRulers();
+    syncViewInfo();
     emit viewChanged();
+}
+
+void CanvasView::syncViewInfo()
+{
+    if (m_editor)
+        m_editor->view = viewInfo();
 }
 
 void CanvasView::updateRulers()
@@ -207,6 +214,7 @@ void CanvasView::resizeEvent(QResizeEvent *event)
 
 void CanvasView::paintEvent(QPaintEvent *)
 {
+    syncViewInfo();
     QPainter painter(viewport());
     painter.fillRect(viewport()->rect(), palette().window());
 
@@ -342,6 +350,7 @@ void CanvasView::mousePressEvent(QMouseEvent *event)
 {
     if (!m_editor)
         return;
+    syncViewInfo();
     setFocus();
     updateMouse(event->position().toPoint());
 
@@ -383,6 +392,7 @@ void CanvasView::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_editor)
         return;
+    syncViewInfo();
     updateMouse(event->position().toPoint());
 
     if (m_dragHandle) {
@@ -452,6 +462,7 @@ void CanvasView::keyPressEvent(QKeyEvent *event)
         QAbstractScrollArea::keyPressEvent(event);
         return;
     }
+    syncViewInfo();
     if (event->key() == Qt::Key_Space) {
         m_spacePanning = true;
         setCursor(Qt::OpenHandCursor);
