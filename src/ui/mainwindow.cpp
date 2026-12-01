@@ -262,11 +262,22 @@ void MainWindow::buildFileMenu()
     file->addAction(m_actions->get(ActionId::Open));
     file->addAction(m_actions->get(ActionId::Save));
     QMenu *saveAs = file->addMenu(QStringLiteral("Save as"));
-    for (ActionId id : { ActionId::SaveAsPng, ActionId::SaveAsJpeg, ActionId::SaveAsBmp24,
-                         ActionId::SaveAsBmp8, ActionId::SaveAsBmp4, ActionId::SaveAsBmp1,
-                         ActionId::SaveAsGif, ActionId::SaveAsTiff }) {
-        saveAs->addAction(m_actions->get(id));
-        connect(m_actions->get(id), &QAction::triggered, this, &MainWindow::saveFileAs);
+    const QHash<ActionId, QString> saveFormats {
+        { ActionId::SaveAsPng, QStringLiteral("png") },
+        { ActionId::SaveAsJpeg, QStringLiteral("jpeg") },
+        { ActionId::SaveAsBmp24, QStringLiteral("bmp24") },
+        { ActionId::SaveAsBmp8, QStringLiteral("bmp8") },
+        { ActionId::SaveAsBmp4, QStringLiteral("bmp4") },
+        { ActionId::SaveAsBmp1, QStringLiteral("bmp1") },
+        { ActionId::SaveAsGif, QStringLiteral("gif") },
+        { ActionId::SaveAsTiff, QStringLiteral("tiff") },
+    };
+    for (auto it = saveFormats.cbegin(); it != saveFormats.cend(); ++it) {
+        saveAs->addAction(m_actions->get(it.key()));
+        const QString format = it.value();
+        connect(m_actions->get(it.key()), &QAction::triggered, this, [this, format] {
+            saveFileAsFormat(format);
+        });
     }
     QMenu *print = file->addMenu(QStringLiteral("Print"));
     print->addAction(m_actions->get(ActionId::Print));
@@ -283,13 +294,17 @@ void MainWindow::buildFileMenu()
     file->addAction(m_actions->get(ActionId::About));
 
     QMenu *recent = file->addMenu(QStringLiteral("Recent pictures"));
-    const QStringList entries = RecentFiles().entries();
-    for (int i = 0; i < entries.size(); ++i) {
-        QAction *action = recent->addAction(entries[i]);
-        const QString path = entries[i];
-        connect(action, &QAction::triggered, this, [this, path] { openFile(path); });
-    }
-    recent->setEnabled(!entries.isEmpty());
+    auto populateRecent = [this, recent] {
+        recent->clear();
+        const QStringList entries = RecentFiles().entries();
+        for (const QString &path : entries) {
+            QAction *action = recent->addAction(path);
+            connect(action, &QAction::triggered, this, [this, path] { openFile(path); });
+        }
+        recent->setEnabled(!entries.isEmpty());
+    };
+    connect(recent, &QMenu::aboutToShow, this, populateRecent);
+    populateRecent();
 
     file->addSeparator();
     file->addAction(m_actions->get(ActionId::Exit));
@@ -482,6 +497,46 @@ bool MainWindow::saveFileAs()
         return false;
     QString error;
     if (!saveImage(m_editor->document.image, path, formatFromPath(path),
+                   m_editor->document.dpiX, m_editor->document.dpiY, &error)) {
+        QMessageBox::warning(this, QStringLiteral("Save"), error);
+        return false;
+    }
+    m_editor->document.filename = path;
+    m_editor->document.dirty = false;
+    updateTitle();
+    return true;
+}
+
+bool MainWindow::saveFileAsFormat(const QString &format)
+{
+    const QHash<QString, QString> filters {
+        { QStringLiteral("png"), QStringLiteral("PNG (*.png)") },
+        { QStringLiteral("jpeg"), QStringLiteral("JPEG (*.jpg *.jpeg)") },
+        { QStringLiteral("bmp24"), QStringLiteral("24-bit Bitmap (*.bmp)") },
+        { QStringLiteral("bmp8"), QStringLiteral("256 Colour Bitmap (*.bmp)") },
+        { QStringLiteral("bmp4"), QStringLiteral("16 Colour Bitmap (*.bmp)") },
+        { QStringLiteral("bmp1"), QStringLiteral("Monochrome Bitmap (*.bmp)") },
+        { QStringLiteral("gif"), QStringLiteral("GIF (*.gif)") },
+        { QStringLiteral("tiff"), QStringLiteral("TIFF (*.tif *.tiff)") },
+    };
+    const QHash<QString, QString> extensions {
+        { QStringLiteral("png"), QStringLiteral("png") },
+        { QStringLiteral("jpeg"), QStringLiteral("jpg") },
+        { QStringLiteral("bmp24"), QStringLiteral("bmp") },
+        { QStringLiteral("bmp8"), QStringLiteral("bmp") },
+        { QStringLiteral("bmp4"), QStringLiteral("bmp") },
+        { QStringLiteral("bmp1"), QStringLiteral("bmp") },
+        { QStringLiteral("gif"), QStringLiteral("gif") },
+        { QStringLiteral("tiff"), QStringLiteral("tif") },
+    };
+    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Save as"), QString(),
+                                               filters.value(format, QStringLiteral("All files (*)")));
+    if (path.isEmpty())
+        return false;
+    if (QFileInfo(path).suffix().isEmpty())
+        path += QLatin1Char('.') + extensions.value(format, QStringLiteral("png"));
+    QString error;
+    if (!saveImage(m_editor->document.image, path, format,
                    m_editor->document.dpiX, m_editor->document.dpiY, &error)) {
         QMessageBox::warning(this, QStringLiteral("Save"), error);
         return false;

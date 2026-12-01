@@ -30,6 +30,7 @@ public:
     bool openFile(const QString &path);
     bool saveFile();
     bool saveFileAs();
+    bool saveFileAsFormat(const QString &format);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
