@@ -150,13 +150,16 @@ HomeTab::HomeTab(Editor *editor, Actions *actions, QWidget *parent)
 
     // Colours
     RibbonGroup *colors = addGroup(QStringLiteral("Colours"));
+    auto *colorBox = new QWidget(colors);
+    colorBox->setFixedSize(42, 30);
     m_color1 = colorButton(1, colors);
+    m_color1->setParent(colorBox);
+    m_color1->setGeometry(0, 0, 24, 24);
     m_color2 = colorButton(2, colors);
-    auto *colorRow = new QHBoxLayout;
-    colorRow->setSpacing(2);
-    colorRow->addWidget(m_color1);
-    colorRow->addWidget(m_color2);
-    colors->addLayout(colorRow);
+    m_color2->setParent(colorBox);
+    m_color2->setGeometry(16, 6, 24, 24);
+    m_color1->raise();
+    colors->addWidget(colorBox);
 
     addPalette(colors);
 
@@ -182,7 +185,7 @@ QToolButton *HomeTab::toolButton(ToolId id, const QString &iconName, const QStri
 QToolButton *HomeTab::colorButton(int which, RibbonGroup *group)
 {
     auto *button = new QToolButton(group);
-    button->setFixedSize(22, 22);
+    button->setFixedSize(24, 24);
     button->setAutoRaise(true);
     button->setToolTip(which == 1 ? QStringLiteral("Colour 1") : QStringLiteral("Colour 2"));
     connect(button, &QToolButton::clicked, this, [this, which] {

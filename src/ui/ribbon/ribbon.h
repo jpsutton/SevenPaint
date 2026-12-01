@@ -43,6 +43,7 @@ public:
     RibbonTab *addTab(const QString &title);
     void addTabWidget(RibbonTab *tab);
     void setFileMenu(QMenu *menu);
+    void setQuickAccess(QWidget *widget);
     void setCurrentTab(int index);
     void setCurrentTabWidget(RibbonTab *tab);
     void setTabVisible(RibbonTab *tab, bool visible);
@@ -50,6 +51,7 @@ public:
     void showTextTab(bool show);
 
 private:
+    QVBoxLayout *m_layout = nullptr;
     QTabWidget *m_tabs = nullptr;
     RibbonTab *m_textTab = nullptr;
 };

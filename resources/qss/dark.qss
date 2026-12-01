@@ -1,7 +1,15 @@
 /* linpaint ribbon theme: dark. Colours carried over from the previous toolkit build. */
 
+QTabBar {
+    background: #262A30;
+}
+
 QTabBar::tab {
     padding: 2px 14px;
+}
+
+QWidget#ribbon {
+    background: #262A30;
 }
 
 QLabel#ribbonGroupCaption {

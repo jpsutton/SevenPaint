@@ -61,11 +61,27 @@ RibbonGroup *RibbonTab::addGroup(const QString &caption)
 Ribbon::Ribbon(QWidget *parent)
     : QWidget(parent)
 {
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
+    setObjectName(QStringLiteral("ribbon"));
+    m_layout = new QVBoxLayout(this);
+    m_layout->setContentsMargins(0, 0, 0, 0);
+    m_layout->setSpacing(0);
     m_tabs = new QTabWidget(this);
+    m_tabs->setObjectName(QStringLiteral("ribbonTabs"));
     m_tabs->setDocumentMode(true);
-    layout->addWidget(m_tabs);
+    m_layout->addWidget(m_tabs);
+}
+
+void Ribbon::setQuickAccess(QWidget *widget)
+{
+    if (!widget)
+        return;
+    auto *row = new QWidget(this);
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(4, 1, 4, 1);
+    layout->setSpacing(2);
+    layout->addWidget(widget);
+    layout->addStretch(1);
+    m_layout->insertWidget(0, row);
 }
 
 RibbonTab *Ribbon::addTab(const QString &title)
@@ -130,7 +146,10 @@ QToolButton *bigButton(const QString &text, QWidget *parent)
     button->setText(text);
     button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
     button->setAutoRaise(true);
-    button->setIconSize(QSize(24, 24));
+    button->setIconSize(QSize(32, 32));
+    button->setMinimumSize(46, 54);
+    button->setMinimumWidth(qMax(46, button->fontMetrics().horizontalAdvance(text) + 12));
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     return button;
 }
 
@@ -141,6 +160,9 @@ QToolButton *smallButton(const QString &text, QWidget *parent)
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setAutoRaise(true);
     button->setIconSize(QSize(16, 16));
+    button->setMinimumHeight(20);
+    button->setMinimumWidth(button->fontMetrics().horizontalAdvance(text) + 24);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     return button;
 }
 

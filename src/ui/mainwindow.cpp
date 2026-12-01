@@ -34,7 +34,9 @@
 #include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFrame>
 #include <QFutureWatcher>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -277,7 +279,6 @@ void MainWindow::buildActions()
     for (A a : { A::ShowRulers, A::ShowGrid, A::ShowStatusBar }) {
         addAction(m_actions->get(a));
     }
-    buildQuickAccess();
 }
 
 void MainWindow::buildFileMenu()
@@ -338,12 +339,18 @@ void MainWindow::buildFileMenu()
 
 void MainWindow::buildQuickAccess()
 {
-    QToolBar *qat = addToolBar(QStringLiteral("Quick access"));
-    qat->setObjectName(QStringLiteral("quickAccess"));
-    qat->setMovable(false);
-    qat->addAction(m_actions->get(ActionId::Save));
-    qat->addAction(m_actions->get(ActionId::Undo));
-    qat->addAction(m_actions->get(ActionId::Redo));
+    auto *qat = new QWidget(this);
+    auto *layout = new QHBoxLayout(qat);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(1);
+    for (ActionId id : { ActionId::Save, ActionId::Undo, ActionId::Redo }) {
+        auto *button = new QToolButton(qat);
+        button->setDefaultAction(m_actions->get(id));
+        button->setAutoRaise(true);
+        button->setIconSize(QSize(16, 16));
+        layout->addWidget(button);
+    }
+    m_ribbon->setQuickAccess(qat);
 }
 
 void MainWindow::buildRibbon()
@@ -406,19 +413,42 @@ void MainWindow::buildRibbon()
     });
 
     m_ribbon->setCurrentTab(0);
+    buildQuickAccess();
 }
 
 void MainWindow::buildStatusBar()
 {
+    auto makeCell = [this](QLabel **label, const QString &iconName) -> QWidget * {
+        auto *cell = new QWidget(this);
+        auto *layout = new QHBoxLayout(cell);
+        layout->setContentsMargins(4, 0, 4, 0);
+        layout->setSpacing(3);
+        if (!iconName.isEmpty()) {
+            auto *iconLabel = new QLabel(cell);
+            iconLabel->setPixmap(icon(iconName, 16).pixmap(16, 16));
+            layout->addWidget(iconLabel);
+        }
+        *label = new QLabel(cell);
+        layout->addWidget(*label);
+        return cell;
+    };
+    auto addSeparator = [this] {
+        auto *line = new QFrame(this);
+        line->setFrameShape(QFrame::VLine);
+        line->setFrameShadow(QFrame::Sunken);
+        statusBar()->addPermanentWidget(line);
+    };
+
     m_statusPos = new QLabel(QStringLiteral("0, 0"), this);
-    m_statusSel = new QLabel(QString(), this);
-    m_statusSize = new QLabel(QString(), this);
-    m_statusFile = new QLabel(QString(), this);
-    m_statusZoom = new QLabel(QStringLiteral("100%"), this);
     statusBar()->addPermanentWidget(m_statusPos);
-    statusBar()->addPermanentWidget(m_statusSel);
-    statusBar()->addPermanentWidget(m_statusSize);
-    statusBar()->addPermanentWidget(m_statusFile);
+    addSeparator();
+    statusBar()->addPermanentWidget(makeCell(&m_statusSel, QStringLiteral("select")));
+    addSeparator();
+    statusBar()->addPermanentWidget(makeCell(&m_statusSize, QStringLiteral("resize")));
+    addSeparator();
+    statusBar()->addPermanentWidget(makeCell(&m_statusFile, QStringLiteral("file")));
+    addSeparator();
+    m_statusZoom = new QLabel(QStringLiteral("100%"), this);
 
     auto *minus = new QToolButton(this);
     minus->setText(QStringLiteral("−"));
@@ -430,10 +460,18 @@ void MainWindow::buildStatusBar()
     auto *plus = new QToolButton(this);
     plus->setText(QStringLiteral("+"));
     plus->setAutoRaise(true);
-    statusBar()->addPermanentWidget(m_statusZoom);
-    statusBar()->addPermanentWidget(minus);
-    statusBar()->addPermanentWidget(m_zoomSlider);
-    statusBar()->addPermanentWidget(plus);
+    auto *zoomCell = new QWidget(this);
+    auto *zoomLayout = new QHBoxLayout(zoomCell);
+    zoomLayout->setContentsMargins(4, 0, 4, 0);
+    zoomLayout->setSpacing(3);
+    auto *zoomIcon = new QLabel(zoomCell);
+    zoomIcon->setPixmap(icon(QStringLiteral("zoom"), 16).pixmap(16, 16));
+    zoomLayout->addWidget(zoomIcon);
+    zoomLayout->addWidget(m_statusZoom);
+    zoomLayout->addWidget(minus);
+    zoomLayout->addWidget(m_zoomSlider);
+    zoomLayout->addWidget(plus);
+    statusBar()->addPermanentWidget(zoomCell);
 
     connect(minus, &QToolButton::clicked, this, [this] { m_canvas->zoomStep(-1); });
     connect(plus, &QToolButton::clicked, this, [this] { m_canvas->zoomStep(1); });
