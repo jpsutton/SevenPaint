@@ -1,21 +1,87 @@
 #include "toolmanager.h"
 
 #include "editor.h"
+#include "eraser.h"
+#include "fill.h"
+#include "pencil.h"
+#include "picker.h"
+#include "zoomtool.h"
+
+#include "brushtool.h"
+#include "texttool.h"
 
 #include <QPainter>
 
 namespace lp {
 
+namespace {
+
+// Size lists recovered from legacy tools.c tool_size_list().
+constexpr int kPencilSizes[] = { 1, 2, 3, 4 };
+constexpr int kBrushSizes[] = { 1, 3, 5, 8 };
+constexpr int kCalligraphySizes[] = { 3, 5, 8, 10 };
+constexpr int kAirbrushSizes[] = { 4, 8, 16, 24 };
+constexpr int kMediaSizes[] = { 8, 16, 30, 40 };
+constexpr int kNaturalPencilSizes[] = { 4, 6, 8, 10 };
+constexpr int kEraserSizes[] = { 4, 6, 8, 10 };
+constexpr int kShapeSizes[] = { 1, 3, 5, 8 };
+
+const int *sizeList(const ToolState &state, ToolId tool, int *count)
+{
+    *count = 4;
+    switch (tool) {
+    case ToolId::Pencil:
+        return kPencilSizes;
+    case ToolId::Eraser:
+        return kEraserSizes;
+    case ToolId::Shape:
+        return kShapeSizes;
+    case ToolId::Brush:
+        switch (state.brushKind) {
+        case BrushKind::Regular:
+            return kBrushSizes;
+        case BrushKind::Calligraphy1:
+        case BrushKind::Calligraphy2:
+            return kCalligraphySizes;
+        case BrushKind::Airbrush:
+            return kAirbrushSizes;
+        case BrushKind::NaturalPencil:
+            return kNaturalPencilSizes;
+        default:
+            return kMediaSizes;
+        }
+    default:
+        *count = 0;
+        return nullptr;
+    }
+}
+
+} // namespace
+
 ToolManager::ToolManager(Editor &editor)
     : m_editor(editor)
 {
+    ensureTools();
 }
 
 ToolManager::~ToolManager() = default;
 
 void ToolManager::ensureTools()
 {
-    // Individual tools are registered by their own translation units.
+    auto &t = m_tools;
+    t[size_t(int(ToolId::Pencil))] = makePencilTool();
+    t[size_t(int(ToolId::Eraser))] = makeEraserTool();
+    t[size_t(int(ToolId::Fill))] = makeFillTool();
+    t[size_t(int(ToolId::Picker))] = makePickerTool();
+    t[size_t(int(ToolId::Zoom))] = makeZoomTool();
+    t[size_t(int(ToolId::Brush))] = makeBrushTool();
+    t[size_t(int(ToolId::Text))] = std::make_unique<TextTool>();
+    // Select and shape tools are still being ported; they are registered by
+    // their own agents once ready.
+    for (auto &tool : t) {
+        if (tool)
+            tool->setEditor(&m_editor);
+    }
 }
 
 Tool *ToolManager::currentTool() const
@@ -32,15 +98,29 @@ void ToolManager::select(ToolId id)
         return;
     if (Tool *t = currentTool())
         t->commitPending();
-    m_editor.state.previousTool = m_current;
+    // Legacy tool_select(): switching to the picker remembers the tool we
+    // came from; switching away from the picker keeps that remembered tool.
+    if (id == ToolId::Picker)
+        m_editor.state.previousTool = m_current;
+    else if (m_current != ToolId::Picker)
+        m_editor.state.previousTool = m_current;
     m_current = id;
     m_editor.state.tool = id;
     m_editor.notifyUiState();
     m_editor.notifyCursor();
+    m_editor.requestRedraw();
 }
 
 void ToolManager::press(const PointerEvent &e)
 {
+    // A second mouse button during a drag cancels the drag (legacy canvas).
+    if (m_activeButton != Button::None && e.button != Button::None
+        && e.button != m_activeButton) {
+        cancel();
+        return;
+    }
+    if (m_activeButton == Button::None && e.button != Button::None)
+        m_activeButton = e.button;
     if (Tool *t = currentTool())
         t->press(e);
 }
@@ -55,6 +135,8 @@ void ToolManager::release(const PointerEvent &e)
 {
     if (Tool *t = currentTool())
         t->release(e);
+    if (e.button == Button::None || e.button == m_activeButton)
+        m_activeButton = Button::None;
 }
 
 bool ToolManager::key(const KeyEvent &e)
@@ -74,6 +156,7 @@ void ToolManager::cancel()
 {
     if (Tool *t = currentTool())
         t->cancel();
+    m_activeButton = Button::None;
 }
 
 void ToolManager::commitPending()
@@ -104,51 +187,49 @@ bool ToolManager::transformLive(SelOp op)
 
 int ToolManager::sizeCount() const
 {
-    return 4;
+    int n = 0;
+    sizeList(m_editor.state, m_current, &n);
+    return n;
 }
 
 int ToolManager::sizeValue(int index) const
 {
-    static const int sizes[4] = { 1, 3, 5, 8 };
-    return sizes[qBound(0, index, 3)];
+    int n = 0;
+    const int *sizes = sizeList(m_editor.state, m_current, &n);
+    if (!sizes || n <= 0)
+        return 0;
+    return sizes[qBound(0, index, n - 1)];
 }
 
 int ToolManager::currentSize() const
 {
+    if (m_current == ToolId::Brush)
+        return m_editor.state.brushSizePx[int(m_editor.state.brushKind)];
     return m_editor.state.sizePx[int(m_current)];
 }
 
 void ToolManager::sizeStep(int direction)
 {
-    const int n = sizeCount();
-    int idx = 0;
-    for (int i = 0; i < n; ++i) {
-        if (sizeValue(i) == currentSize()) {
-            idx = i;
-            break;
-        }
-    }
-    idx = qBound(0, idx + (direction > 0 ? 1 : -1), n - 1);
-    setSize(sizeValue(idx));
+    if (!hasSize())
+        return;
+    setSize(currentSize() + (direction > 0 ? 1 : -1));
 }
 
 void ToolManager::setSize(int px)
 {
-    m_editor.state.sizePx[int(m_current)] = px;
+    // CImgTool::SetStrokeWidth rejects >= 0x33.
+    px = qBound(1, px, 50);
+    if (m_current == ToolId::Brush)
+        m_editor.state.brushSizePx[int(m_editor.state.brushKind)] = px;
+    else
+        m_editor.state.sizePx[int(m_current)] = px;
     m_editor.notifyUiState();
+    m_editor.requestRedraw();
 }
 
 bool ToolManager::hasSize() const
 {
-    switch (m_current) {
-    case ToolId::Pencil:
-    case ToolId::Eraser:
-    case ToolId::Brush:
-    case ToolId::Shape:
-        return true;
-    default:
-        return false;
-    }
+    return sizeCount() > 0;
 }
 
 } // namespace lp

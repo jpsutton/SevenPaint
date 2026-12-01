@@ -47,6 +47,7 @@ private:
 
     Editor &m_editor;
     ToolId m_current = ToolId::Pencil;
+    Button m_activeButton = Button::None;
     std::array<std::unique_ptr<Tool>, toolCount> m_tools;
 };
 
