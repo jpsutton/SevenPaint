@@ -20,12 +20,21 @@ struct Settings {
     int customCount = 0;
     QString fontFamily = QStringLiteral("Carlito");
     int fontSize = 11;
+    bool bold = false;
+    bool italic = false;
+    bool underline = false;
+    bool strike = false;
 
     static QString filePath();
     static QString legacyPath();
 };
 
-void loadSettings(Editor &editor);
-void saveSettings(const Editor &editor);
+// Pure INI access. The legacy GTK build used GKeyFile; the value layout is
+// identical, including the `;`-separated `Custom=` colour list.
+Settings readSettings(const QString &path);
+void writeSettings(const Settings &settings, const QString &path);
+
+void loadSettings(Editor &editor, const QString &path = QString());
+void saveSettings(const Editor &editor, const QString &path = QString());
 
 } // namespace lp
