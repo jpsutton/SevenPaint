@@ -42,7 +42,7 @@ QPointF arcStart(const QRectF &rect, double startDeg)
 }
 
 // Appends a Qt arc, stitching its start to the current point instead of
-// letting Qt insert a jog line (cairo's cairo_arc() connects the same way but
+// letting Qt insert a jog line (the legacy renderer connects the same way but
 // its stroker handles the resulting cusp without artifacts).
 void appendArc(QPainterPath &path, bool &hasCurrent, QRectF rect,
                double startDeg, double sweepDeg)

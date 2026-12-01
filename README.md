@@ -5,7 +5,6 @@ built by reverse-engineering the binary in `../mspaint.exe`.
 
 ```
 src/        Qt 6/C++ sources (core, ui, platform, app)
-legacy-gtk/ old GTK 3 sources, reference only (removed after the port)
 re/         scripts used for the reverse engineering (no Microsoft code or assets)
 flatpak/    Flatpak manifest, AppStream metainfo and app icon
 default.nix Nix package    shell.nix  dev shell

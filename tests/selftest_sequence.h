@@ -1,6 +1,6 @@
 // The legacy developer self-test as a reusable scripted sequence.
 //
-// Ported from legacy-gtk/selftest.c: it drives the real Editor and ToolManager
+// Ported from the legacy GTK self-test: it drives the real Editor and ToolManager
 // code paths with no window and no GTK types. The test in
 // tst_selftest_sequence.cpp and the LINPAINT_SELFTEST hook in the app both run
 // it, so the sequence is exercised exactly as a user would exercise it.

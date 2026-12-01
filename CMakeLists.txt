@@ -23,6 +23,12 @@ add_subdirectory(src/core)
 add_subdirectory(src/platform)
 add_subdirectory(src/ui)
 
+add_custom_target(check-no-gtk
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR}/src -P ${CMAKE_SOURCE_DIR}/cmake/CheckNoGtk.cmake
+    COMMENT "Checking that no GTK/GDK/GLib/cairo/Pango identifiers remain"
+    VERBATIM
+)
+
 qt_add_executable(linpaint src/app/main.cpp)
 target_link_libraries(linpaint PRIVATE linpaint_ui)
 
