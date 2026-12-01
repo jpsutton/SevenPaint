@@ -1,5 +1,5 @@
 // Deterministic PRNG for textures and the airbrush. No rand(), no
-// std::*_distribution: those differ between glibc and MSVC.
+// std::*_distribution: those differ between the C library and MSVC.
 #pragma once
 
 #include <cstdint>
@@ -38,9 +38,13 @@ public:
 
     int range(int n)  // n > 0
     {
-        if (n <= 0)
+        if (n <= 1)
             return 0;
-        const std::uint32_t limit = 0xFFFFFFFFu - (0xFFFFFFFFu % static_cast<std::uint32_t>(n));
+        // Rejection sampling over the full 32-bit span: exact, and the same
+        // sequence on every platform.
+        const std::uint64_t span = 1ull << 32;
+        const std::uint32_t limit =
+            static_cast<std::uint32_t>(span - span % static_cast<std::uint64_t>(n));
         std::uint32_t v;
         do {
             v = next();
