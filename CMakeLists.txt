@@ -34,6 +34,17 @@ install(TARGETS linpaint
     RUNTIME DESTINATION bin
 )
 
+install(FILES linpaint.desktop
+    DESTINATION share/applications
+    RENAME io.github.jpsutton.Linpaint.desktop
+)
+install(FILES flatpak/io.github.jpsutton.Linpaint.metainfo.xml
+    DESTINATION share/metainfo
+)
+install(FILES flatpak/io.github.jpsutton.Linpaint.svg
+    DESTINATION share/icons/hicolor/scalable/apps
+)
+
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
