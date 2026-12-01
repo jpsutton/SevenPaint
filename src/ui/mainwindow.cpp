@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "ribbon/hometab.h"
 #include "ribbon/ribbon.h"
+#include "ribbon/texttab.h"
 #include "theme.h"
 #include "thumbnail.h"
 
@@ -308,6 +309,15 @@ void MainWindow::buildRibbon()
         button->setDefaultAction(m_actions->get(id));
         themeGroup->addWidget(button);
     }
+
+    auto *textTab = new TextTab(m_editor.get(), m_ribbon);
+    m_ribbon->addTabWidget(textTab);
+    m_ribbon->setTabVisible(textTab, false);
+    connect(m_editor.get(), &Editor::textEditingChanged, this, [this, textTab](bool active) {
+        m_ribbon->setTabVisible(textTab, active);
+        if (active)
+            m_ribbon->setCurrentTabWidget(textTab);
+    });
 
     m_ribbon->setCurrentTab(0);
 }

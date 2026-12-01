@@ -43,6 +43,8 @@ public:
     RibbonTab *addTab(const QString &title);
     void addTabWidget(RibbonTab *tab);
     void setCurrentTab(int index);
+    void setCurrentTabWidget(RibbonTab *tab);
+    void setTabVisible(RibbonTab *tab, bool visible);
     int currentTab() const;
     void showTextTab(bool show);
 

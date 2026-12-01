@@ -91,6 +91,18 @@ int Ribbon::currentTab() const
     return m_tabs->currentIndex();
 }
 
+void Ribbon::setCurrentTabWidget(RibbonTab *tab)
+{
+    if (tab)
+        m_tabs->setCurrentIndex(m_tabs->indexOf(tab));
+}
+
+void Ribbon::setTabVisible(RibbonTab *tab, bool visible)
+{
+    if (tab)
+        m_tabs->setTabVisible(m_tabs->indexOf(tab), visible);
+}
+
 void Ribbon::showTextTab(bool show)
 {
     if (!m_textTab && show) {
