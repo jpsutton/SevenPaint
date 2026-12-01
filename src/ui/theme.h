@@ -4,6 +4,8 @@
 #include "types.h"
 
 #include <QColor>
+#include <QString>
+#include <QStringList>
 
 class QApplication;
 
@@ -28,5 +30,11 @@ struct UiPalette {
 UiPalette uiPalette(ThemeMode mode);
 bool systemPrefersDark();
 void applyTheme(QApplication &app, ThemeMode mode);
+
+// Bundled fonts (Carlito for text, Selawik for the UI) and the ribbon QSS.
+QStringList loadBundledFonts();
+QString uiFontFamily();
+QString textFontFamily();
+QString themeStyleSheet(bool dark);
 
 } // namespace lp

@@ -1,0 +1,41 @@
+/* linpaint ribbon theme: dark. Colours carried over from the previous toolkit build. */
+
+QTabBar::tab {
+    padding: 2px 14px;
+}
+
+QLabel#ribbonGroupCaption {
+    font-size: 0.85em;
+    color: #9FB0C8;
+}
+
+QToolButton#fileButton,
+QPushButton#fileButton {
+    background: #1E5BB8;
+    color: white;
+    border-radius: 3px 3px 0 0;
+    padding: 2px 12px;
+}
+
+QToolButton#fileButton:checked,
+QPushButton#fileButton:checked {
+    background: #1E5BB8;
+    color: white;
+}
+
+QTabWidget::pane {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #383D45, stop:1 #2E3238);
+}
+
+QTabBar::tab:selected {
+    background: #262A30;
+}
+
+QToolButton:checked {
+    background: #5C4B1E;
+}
+
+QStatusBar {
+    background: #262A30;
+    border-top: 1px solid #454B55;
+}
