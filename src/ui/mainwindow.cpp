@@ -26,6 +26,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QCursor>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -367,6 +368,7 @@ void MainWindow::connectEditor()
     connect(e, &Editor::errorRaised, this, [this](const QString &message) {
         QMessageBox::warning(this, QStringLiteral("Paint"), message);
     });
+    connect(e, &Editor::contextMenuRequested, this, &MainWindow::showCanvasContextMenu);
     connect(m_canvas, &CanvasView::zoomChanged, this, [this](double zoom) {
         m_statusZoom->setText(QStringLiteral("%1%").arg(zoom * 100.0, 0, 'f', 1));
         updateZoomSlider(zoom);
@@ -607,8 +609,24 @@ void MainWindow::setTheme(int mode)
     refreshTheme();
 }
 
-void MainWindow::updateZoomSlider(double zoom)
+void MainWindow::showCanvasContextMenu(QPointF)
 {
+    QMenu menu(this);
+    menu.addAction(m_actions->get(ActionId::Cut));
+    menu.addAction(m_actions->get(ActionId::Copy));
+    menu.addAction(m_actions->get(ActionId::Paste));
+    menu.addSeparator();
+    menu.addAction(m_actions->get(ActionId::SelectAll));
+    menu.addAction(m_actions->get(ActionId::InvertSelection));
+    menu.addAction(m_actions->get(ActionId::DeleteSelection));
+    menu.addSeparator();
+    menu.addAction(m_actions->get(ActionId::Crop));
+    menu.addAction(m_actions->get(ActionId::Resize));
+    menu.addAction(m_actions->get(ActionId::InvertColors));
+    menu.exec(QCursor::pos());
+}
+
+void MainWindow::updateZoomSlider(double zoom){
     if (!m_zoomSlider)
         return;
     m_updatingZoom = true;

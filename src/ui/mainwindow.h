@@ -57,6 +57,7 @@ private:
     void toggleFullScreen();
     void toggleThumbnail();
     void updateZoomSlider(double zoom);
+    void showCanvasContextMenu(QPointF imagePos);
 
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Actions> m_actions;

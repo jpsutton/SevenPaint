@@ -224,11 +224,11 @@ void CanvasView::paintEvent(QPaintEvent *)
     painter.setRenderHint(QPainter::SmoothPixmapTransform, m_zoom < 1.0);
     painter.drawImage(target, m_editor->document.image);
 
-    if (m_editor->state.showGrid)
-        drawGrid(painter);
-
     if (m_editor->selection.active)
         selDraw(*m_editor, painter);
+
+    if (m_editor->state.showGrid)
+        drawGrid(painter);
 
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
@@ -251,6 +251,8 @@ void CanvasView::drawGrid(QPainter &painter)
     }
     const ViewTransform t = viewTransform();
     const QRectF r = t.imageRectToWidget(QRectF(m_editor->document.rect()));
+    const qreal dpr = devicePixelRatioF();
+    auto snap = [dpr](double v) { return std::round(v * dpr) / dpr + 0.5 / dpr; };
     QPen pen;
     pen.setStyle(Qt::CustomDashLine);
     pen.setDashPattern({ 1, 1 });
@@ -258,13 +260,13 @@ void CanvasView::drawGrid(QPainter &painter)
     for (int x = step; x < m_editor->document.width(); x += step) {
         pen.setColor(QColor(x % (step * 4) == 0 ? kGridColors[1] : kGridColors[0]));
         painter.setPen(pen);
-        const double wx = std::round(t.imageToWidget(QPointF(x, 0)).x()) + 0.5;
+        const double wx = snap(t.imageToWidget(QPointF(x, 0)).x());
         painter.drawLine(QPointF(wx, r.top()), QPointF(wx, r.bottom()));
     }
     for (int y = step; y < m_editor->document.height(); y += step) {
         pen.setColor(QColor(y % (step * 4) == 0 ? kGridColors[1] : kGridColors[0]));
         painter.setPen(pen);
-        const double wy = std::round(t.imageToWidget(QPointF(0, y)).y()) + 0.5;
+        const double wy = snap(t.imageToWidget(QPointF(0, y)).y());
         painter.drawLine(QPointF(r.left(), wy), QPointF(r.right(), wy));
     }
 }
