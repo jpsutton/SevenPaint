@@ -41,6 +41,17 @@ private:
     void newDocument();
     bool confirmDiscard();
     void refreshTheme();
+    void buildFileMenu();
+    void buildQuickAccess();
+    void copySelection();
+    void cutSelection();
+    void pasteClipboard();
+    void pasteFromFile();
+    void sendEmail();
+    void scanImage();
+    void setWallpaper(int mode);
+    void setTheme(int mode);
+    void toggleFullScreen();
 
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Actions> m_actions;

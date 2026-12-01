@@ -7,8 +7,10 @@
 #include "core/editor.h"
 #include "core/io/imageio.h"
 #include "core/recent.h"
+#include "core/selection.h"
 #include "core/settings.h"
 #include "core/tools/toolmanager.h"
+#include "platform/platform.h"
 #include "ribbon/ribbon.h"
 #include "theme.h"
 
@@ -18,8 +20,10 @@
 #include <QCloseEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QLabel>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QScreen>
 #include <QStatusBar>
@@ -65,20 +69,61 @@ void MainWindow::buildActions()
     add(A::New, QStringLiteral("New"), QKeySequence::New);
     add(A::Open, QStringLiteral("Open"), QKeySequence::Open);
     add(A::Save, QStringLiteral("Save"), QKeySequence::Save);
-    add(A::SaveAs, QStringLiteral("Save as"));
-    add(A::Exit, QStringLiteral("Exit"));
+    add(A::SaveAs, QStringLiteral("Save as"), QKeySequence(Qt::Key_F12));
+    add(A::SaveAsPng, QStringLiteral("PNG"));
+    add(A::SaveAsJpeg, QStringLiteral("JPEG"));
+    add(A::SaveAsBmp24, QStringLiteral("24-bit Bitmap"));
+    add(A::SaveAsBmp8, QStringLiteral("256 Colour Bitmap"));
+    add(A::SaveAsBmp4, QStringLiteral("16 Colour Bitmap"));
+    add(A::SaveAsBmp1, QStringLiteral("Monochrome Bitmap"));
+    add(A::SaveAsGif, QStringLiteral("GIF"));
+    add(A::SaveAsTiff, QStringLiteral("TIFF"));
+    add(A::Print, QStringLiteral("Print"), QKeySequence::Print);
+    add(A::PageSetup, QStringLiteral("Page setup"));
+    add(A::PrintPreview, QStringLiteral("Print preview"));
+    add(A::Scanner, QStringLiteral("From scanner or camera"));
+    add(A::Email, QStringLiteral("Send in e-mail"));
+    add(A::WallpaperFill, QStringLiteral("Fill"));
+    add(A::WallpaperTile, QStringLiteral("Tile"));
+    add(A::WallpaperCenter, QStringLiteral("Centre"));
+    add(A::Properties, QStringLiteral("Properties"), QKeySequence(QStringLiteral("Ctrl+E")));
+    add(A::About, QStringLiteral("About Paint"), QKeySequence(Qt::Key_F1));
+    add(A::Exit, QStringLiteral("Exit"), QKeySequence(QStringLiteral("Alt+F4")));
+
     add(A::Undo, QStringLiteral("Undo"), QKeySequence::Undo);
     add(A::Redo, QStringLiteral("Redo"), QKeySequence::Redo);
     add(A::Cut, QStringLiteral("Cut"), QKeySequence::Cut);
     add(A::Copy, QStringLiteral("Copy"), QKeySequence::Copy);
     add(A::Paste, QStringLiteral("Paste"), QKeySequence::Paste);
+    add(A::PasteFrom, QStringLiteral("Paste from"));
     add(A::SelectAll, QStringLiteral("Select all"), QKeySequence::SelectAll);
+    add(A::InvertSelection, QStringLiteral("Invert selection"));
+    add(A::DeleteSelection, QStringLiteral("Delete"), QKeySequence(Qt::Key_Delete));
+    add(A::TransparentSelection, QStringLiteral("Transparent selection"));
+    add(A::SelectRect, QStringLiteral("Rectangular selection"));
+    add(A::SelectFree, QStringLiteral("Free-form selection"));
+    add(A::Crop, QStringLiteral("Crop"), QKeySequence(QStringLiteral("Ctrl+Shift+X")));
+    add(A::Resize, QStringLiteral("Resize"), QKeySequence(QStringLiteral("Ctrl+W")));
+    add(A::RotateRight, QStringLiteral("Rotate right"));
+    add(A::RotateLeft, QStringLiteral("Rotate left"));
+    add(A::Rotate180, QStringLiteral("Rotate 180"));
+    add(A::FlipHorizontal, QStringLiteral("Flip horizontal"));
+    add(A::FlipVertical, QStringLiteral("Flip vertical"));
     add(A::InvertColors, QStringLiteral("Invert colours"), QKeySequence(QStringLiteral("Ctrl+Shift+I")));
+
     add(A::ShowRulers, QStringLiteral("Rulers"), QKeySequence(QStringLiteral("Ctrl+R")));
     add(A::ShowGrid, QStringLiteral("Gridlines"), QKeySequence(QStringLiteral("Ctrl+G")));
+    add(A::ShowStatusBar, QStringLiteral("Status bar"));
     add(A::ZoomIn, QStringLiteral("Zoom in"), QKeySequence(QStringLiteral("Ctrl+PageUp")));
     add(A::ZoomOut, QStringLiteral("Zoom out"), QKeySequence(QStringLiteral("Ctrl+PageDown")));
+    add(A::Zoom100, QStringLiteral("100%"));
     add(A::FullScreen, QStringLiteral("Full screen"), QKeySequence(Qt::Key_F11));
+    add(A::Thumbnail, QStringLiteral("Thumbnail"));
+    add(A::ThemeAuto, QStringLiteral("Auto"));
+    add(A::ThemeLight, QStringLiteral("Light"));
+    add(A::ThemeDark, QStringLiteral("Dark"));
+    add(A::SizeSmaller, QStringLiteral("Smaller"), QKeySequence(QStringLiteral("Ctrl+-")));
+    add(A::SizeLarger, QStringLiteral("Larger"), QKeySequence(QStringLiteral("Ctrl++")));
 
     connect(m_actions->get(A::New), &QAction::triggered, this, &MainWindow::newDocument);
     connect(m_actions->get(A::Open), &QAction::triggered, this, [this] {
@@ -93,7 +138,20 @@ void MainWindow::buildActions()
     connect(m_actions->get(A::Exit), &QAction::triggered, this, &MainWindow::close);
     connect(m_actions->get(A::Undo), &QAction::triggered, m_editor.get(), &Editor::undo);
     connect(m_actions->get(A::Redo), &QAction::triggered, m_editor.get(), &Editor::redo);
+    connect(m_actions->get(A::Cut), &QAction::triggered, this, &MainWindow::cutSelection);
+    connect(m_actions->get(A::Copy), &QAction::triggered, this, &MainWindow::copySelection);
+    connect(m_actions->get(A::Paste), &QAction::triggered, this, &MainWindow::pasteClipboard);
+    connect(m_actions->get(A::PasteFrom), &QAction::triggered, this, &MainWindow::pasteFromFile);
+    connect(m_actions->get(A::SelectAll), &QAction::triggered, this, [this] { selSelectAll(*m_editor); });
+    connect(m_actions->get(A::DeleteSelection), &QAction::triggered, this, [this] { selDelete(*m_editor); });
     connect(m_actions->get(A::InvertColors), &QAction::triggered, m_editor.get(), &Editor::invert);
+    connect(m_actions->get(A::Crop), &QAction::triggered, m_editor.get(), &Editor::crop);
+    connect(m_actions->get(A::RotateRight), &QAction::triggered, this, [this] { m_editor->rotate(1); });
+    connect(m_actions->get(A::RotateLeft), &QAction::triggered, this, [this] { m_editor->rotate(3); });
+    connect(m_actions->get(A::Rotate180), &QAction::triggered, this, [this] { m_editor->rotate(2); });
+    connect(m_actions->get(A::FlipHorizontal), &QAction::triggered, this, [this] { m_editor->flip(true); });
+    connect(m_actions->get(A::FlipVertical), &QAction::triggered, this, [this] { m_editor->flip(false); });
+
     connect(m_actions->get(A::ShowRulers), &QAction::toggled, m_editor.get(), [this](bool on) {
         m_editor->state.showRulers = on;
         m_editor->notifyUiState();
@@ -102,18 +160,95 @@ void MainWindow::buildActions()
         m_editor->state.showGrid = on;
         m_canvas->viewport()->update();
     });
+    connect(m_actions->get(A::ShowStatusBar), &QAction::toggled, this, [this](bool on) {
+        statusBar()->setVisible(on);
+    });
     connect(m_actions->get(A::ZoomIn), &QAction::triggered, this, [this] { m_canvas->zoomStep(1); });
     connect(m_actions->get(A::ZoomOut), &QAction::triggered, this, [this] { m_canvas->zoomStep(-1); });
+    connect(m_actions->get(A::Zoom100), &QAction::triggered, this, [this] { m_canvas->setZoom(1.0); });
+    connect(m_actions->get(A::FullScreen), &QAction::triggered, this, &MainWindow::toggleFullScreen);
+    connect(m_actions->get(A::SizeSmaller), &QAction::triggered, this, [this] { m_editor->tools().sizeStep(-1); });
+    connect(m_actions->get(A::SizeLarger), &QAction::triggered, this, [this] { m_editor->tools().sizeStep(1); });
+    connect(m_actions->get(A::ThemeAuto), &QAction::triggered, this, [this] { setTheme(0); });
+    connect(m_actions->get(A::ThemeLight), &QAction::triggered, this, [this] { setTheme(1); });
+    connect(m_actions->get(A::ThemeDark), &QAction::triggered, this, [this] { setTheme(2); });
+    connect(m_actions->get(A::Email), &QAction::triggered, this, &MainWindow::sendEmail);
+    connect(m_actions->get(A::Scanner), &QAction::triggered, this, &MainWindow::scanImage);
+    connect(m_actions->get(A::WallpaperFill), &QAction::triggered, this, [this] { setWallpaper(0); });
+    connect(m_actions->get(A::WallpaperTile), &QAction::triggered, this, [this] { setWallpaper(1); });
+    connect(m_actions->get(A::WallpaperCenter), &QAction::triggered, this, [this] { setWallpaper(2); });
+    connect(m_actions->get(A::About), &QAction::triggered, this, [this] {
+        QMessageBox::about(this, QStringLiteral("About Paint"),
+            QStringLiteral("Paint %1\nA Qt 6 port of the Windows 7 Paint re-implementation.")
+                .arg(QString::fromLatin1(lp::AppVersion)));
+    });
 
-    for (A a : { A::ShowRulers, A::ShowGrid }) {
+    for (A a : { A::ShowRulers, A::ShowGrid, A::ShowStatusBar, A::TransparentSelection,
+                 A::ThemeAuto, A::ThemeLight, A::ThemeDark }) {
         m_actions->get(a)->setCheckable(true);
     }
+    m_actions->get(A::ShowRulers)->setChecked(m_editor->state.showRulers);
+    m_actions->get(A::ShowGrid)->setChecked(m_editor->state.showGrid);
+    m_actions->get(A::ShowStatusBar)->setChecked(m_editor->state.showStatus);
+    m_actions->get(A::ThemeAuto)->setChecked(m_editor->state.themeMode == ThemeMode::Auto);
+    m_actions->get(A::ThemeLight)->setChecked(m_editor->state.themeMode == ThemeMode::Light);
+    m_actions->get(A::ThemeDark)->setChecked(m_editor->state.themeMode == ThemeMode::Dark);
 
-    addAction(m_actions->get(A::New));
-    addAction(m_actions->get(A::Open));
-    addAction(m_actions->get(A::Save));
-    addAction(m_actions->get(A::Undo));
-    addAction(m_actions->get(A::Redo));
+    for (A a : { A::ShowRulers, A::ShowGrid, A::ShowStatusBar }) {
+        addAction(m_actions->get(a));
+    }
+    buildFileMenu();
+    buildQuickAccess();
+}
+
+void MainWindow::buildFileMenu()
+{
+    QMenu *file = menuBar()->addMenu(QStringLiteral("&File"));
+    file->addAction(m_actions->get(ActionId::New));
+    file->addAction(m_actions->get(ActionId::Open));
+    file->addAction(m_actions->get(ActionId::Save));
+    QMenu *saveAs = file->addMenu(QStringLiteral("Save as"));
+    for (ActionId id : { ActionId::SaveAsPng, ActionId::SaveAsJpeg, ActionId::SaveAsBmp24,
+                         ActionId::SaveAsBmp8, ActionId::SaveAsBmp4, ActionId::SaveAsBmp1,
+                         ActionId::SaveAsGif, ActionId::SaveAsTiff }) {
+        saveAs->addAction(m_actions->get(id));
+        connect(m_actions->get(id), &QAction::triggered, this, &MainWindow::saveFileAs);
+    }
+    QMenu *print = file->addMenu(QStringLiteral("Print"));
+    print->addAction(m_actions->get(ActionId::Print));
+    print->addAction(m_actions->get(ActionId::PageSetup));
+    print->addAction(m_actions->get(ActionId::PrintPreview));
+    file->addAction(m_actions->get(ActionId::Scanner));
+    file->addAction(m_actions->get(ActionId::Email));
+    QMenu *wallpaper = file->addMenu(QStringLiteral("Set as desktop background"));
+    wallpaper->addAction(m_actions->get(ActionId::WallpaperFill));
+    wallpaper->addAction(m_actions->get(ActionId::WallpaperTile));
+    wallpaper->addAction(m_actions->get(ActionId::WallpaperCenter));
+    file->addSeparator();
+    file->addAction(m_actions->get(ActionId::Properties));
+    file->addAction(m_actions->get(ActionId::About));
+
+    QMenu *recent = file->addMenu(QStringLiteral("Recent pictures"));
+    const QStringList entries = RecentFiles().entries();
+    for (int i = 0; i < entries.size(); ++i) {
+        QAction *action = recent->addAction(entries[i]);
+        const QString path = entries[i];
+        connect(action, &QAction::triggered, this, [this, path] { openFile(path); });
+    }
+    recent->setEnabled(!entries.isEmpty());
+
+    file->addSeparator();
+    file->addAction(m_actions->get(ActionId::Exit));
+}
+
+void MainWindow::buildQuickAccess()
+{
+    QToolBar *qat = addToolBar(QStringLiteral("Quick access"));
+    qat->setObjectName(QStringLiteral("quickAccess"));
+    qat->setMovable(false);
+    qat->addAction(m_actions->get(ActionId::Save));
+    qat->addAction(m_actions->get(ActionId::Undo));
+    qat->addAction(m_actions->get(ActionId::Redo));
 }
 
 void MainWindow::buildRibbon()
@@ -276,6 +411,131 @@ void MainWindow::updateStatus()
     m_statusFile->setText(doc.filename.isEmpty() ? QStringLiteral("Unsaved")
                                                 : QFileInfo(doc.filename).fileName());
     m_statusZoom->setText(QStringLiteral("%1%").arg(m_canvas->zoom() * 100.0, 0, 'f', 1));
+}
+
+void MainWindow::copySelection()
+{
+    if (!m_editor->selection.active)
+        return;
+    const QImage image = selGetPixels(*m_editor);
+    if (!image.isNull())
+        m_clipboard->setImage(image);
+}
+
+void MainWindow::cutSelection()
+{
+    if (!m_editor->selection.active)
+        return;
+    copySelection();
+    selDelete(*m_editor);
+}
+
+void MainWindow::pasteClipboard()
+{
+    QImage image = m_clipboard->image();
+    if (image.isNull()) {
+        const QList<QUrl> urls = m_clipboard->urls();
+        if (!urls.isEmpty() && urls.first().isLocalFile()) {
+            double dpiX = 96, dpiY = 96;
+            QString error;
+            loadImage(urls.first().toLocalFile(), &image, &dpiX, &dpiY, &error);
+        }
+    }
+    if (image.isNull())
+        return;
+
+    QPoint at = m_canvas->viewInfo().visibleImageRect.topLeft().toPoint();
+    at.setX(qMax(0, at.x()));
+    at.setY(qMax(0, at.y()));
+    const int needW = at.x() + image.width();
+    const int needH = at.y() + image.height();
+    if (needW > m_editor->document.width() || needH > m_editor->document.height())
+        m_editor->setSize(qMax(needW, m_editor->document.width()),
+                          qMax(needH, m_editor->document.height()));
+    selFromImage(*m_editor, image, at.x(), at.y());
+}
+
+void MainWindow::pasteFromFile()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, QStringLiteral("Paste from"), QString(),
+        QStringLiteral("Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.ico)"));
+    if (path.isEmpty())
+        return;
+    QImage image;
+    double dpiX = 96, dpiY = 96;
+    QString error;
+    if (!loadImage(path, &image, &dpiX, &dpiY, &error)) {
+        QMessageBox::warning(this, QStringLiteral("Paste from"), error);
+        return;
+    }
+    const QPoint at = m_canvas->viewInfo().visibleImageRect.topLeft().toPoint();
+    selFromImage(*m_editor, image, qMax(0, at.x()), qMax(0, at.y()));
+}
+
+void MainWindow::sendEmail()
+{
+    if (m_editor->document.filename.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("Send in e-mail"),
+                                 QStringLiteral("Save the picture first."));
+        return;
+    }
+    if (!PlatformServices::instance().sendEmail(m_editor->document.filename))
+        QMessageBox::warning(this, QStringLiteral("Send in e-mail"),
+                             QStringLiteral("No e-mail client is available."));
+}
+
+void MainWindow::scanImage()
+{
+    if (!PlatformServices::instance().canScan()) {
+        QMessageBox::information(this, QStringLiteral("Scanner"),
+                                 QStringLiteral("No scanner is available."));
+        return;
+    }
+    auto *watcher = new QFutureWatcher<QImage>(this);
+    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher] {
+        const QImage image = watcher->result();
+        watcher->deleteLater();
+        if (image.isNull()) {
+            QMessageBox::warning(this, QStringLiteral("Scanner"),
+                                 QStringLiteral("Scanning failed."));
+            return;
+        }
+        m_editor->setImage(image);
+        m_canvas->updateView();
+    });
+    watcher->setFuture(PlatformServices::instance().scan());
+}
+
+void MainWindow::setWallpaper(int mode)
+{
+    if (m_editor->document.filename.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("Desktop background"),
+                                 QStringLiteral("Save the picture first."));
+        return;
+    }
+    const auto wm = mode == 1 ? WallpaperMode::Tile
+        : mode == 2 ? WallpaperMode::Center : WallpaperMode::Fill;
+    if (!PlatformServices::instance().setWallpaper(m_editor->document.filename, wm))
+        QMessageBox::warning(this, QStringLiteral("Desktop background"),
+                             QStringLiteral("Setting the wallpaper failed."));
+}
+
+void MainWindow::setTheme(int mode)
+{
+    m_editor->state.themeMode = ThemeMode(mode);
+    m_actions->get(ActionId::ThemeAuto)->setChecked(mode == 0);
+    m_actions->get(ActionId::ThemeLight)->setChecked(mode == 1);
+    m_actions->get(ActionId::ThemeDark)->setChecked(mode == 2);
+    refreshTheme();
+}
+
+void MainWindow::toggleFullScreen()
+{
+    if (isFullScreen())
+        showNormal();
+    else
+        showFullScreen();
 }
 
 void MainWindow::refreshTheme()
