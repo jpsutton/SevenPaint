@@ -41,6 +41,7 @@ class Ribbon : public QWidget {
 public:
     explicit Ribbon(QWidget *parent = nullptr);
     RibbonTab *addTab(const QString &title);
+    void addTabWidget(RibbonTab *tab);
     void setCurrentTab(int index);
     int currentTab() const;
     void showTextTab(bool show);

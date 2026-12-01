@@ -16,6 +16,7 @@
 #include "dialogs/resizeskew.h"
 #include "fullscreen.h"
 #include "platform/platform.h"
+#include "ribbon/hometab.h"
 #include "ribbon/ribbon.h"
 #include "theme.h"
 #include "thumbnail.h"
@@ -271,21 +272,42 @@ void MainWindow::buildQuickAccess()
 
 void MainWindow::buildRibbon()
 {
-    RibbonTab *home = m_ribbon->addTab(QStringLiteral("Home"));
-    RibbonGroup *file = home->addGroup(QStringLiteral("File"));
-    file->addWidget(bigButton(QStringLiteral("New")));
-    file->addWidget(bigButton(QStringLiteral("Open")));
-    file->addWidget(bigButton(QStringLiteral("Save")));
-
-    RibbonGroup *tools = home->addGroup(QStringLiteral("Tools"));
-    tools->addWidget(smallButton(QStringLiteral("Pencil")));
-    tools->addWidget(smallButton(QStringLiteral("Eraser")));
-    tools->addWidget(smallButton(QStringLiteral("Fill")));
+    m_ribbon->addTabWidget(new HomeTab(m_editor.get(), m_actions.get(), m_ribbon));
 
     RibbonTab *view = m_ribbon->addTab(QStringLiteral("View"));
     RibbonGroup *zoom = view->addGroup(QStringLiteral("Zoom"));
-    zoom->addWidget(smallButton(QStringLiteral("Zoom in")));
-    zoom->addWidget(smallButton(QStringLiteral("Zoom out")));
+    QToolButton *zoomIn = smallButton(QStringLiteral("Zoom in"), zoom);
+    zoomIn->setDefaultAction(m_actions->get(ActionId::ZoomIn));
+    zoom->addWidget(zoomIn);
+    QToolButton *zoomOut = smallButton(QStringLiteral("Zoom out"), zoom);
+    zoomOut->setDefaultAction(m_actions->get(ActionId::ZoomOut));
+    zoom->addWidget(zoomOut);
+
+    RibbonGroup *display = view->addGroup(QStringLiteral("Display"));
+    QToolButton *rulers = smallButton(QStringLiteral("Rulers"), display);
+    rulers->setDefaultAction(m_actions->get(ActionId::ShowRulers));
+    display->addWidget(rulers);
+    QToolButton *grid = smallButton(QStringLiteral("Gridlines"), display);
+    grid->setDefaultAction(m_actions->get(ActionId::ShowGrid));
+    display->addWidget(grid);
+    QToolButton *status = smallButton(QStringLiteral("Status bar"), display);
+    status->setDefaultAction(m_actions->get(ActionId::ShowStatusBar));
+    display->addWidget(status);
+
+    RibbonGroup *screen = view->addGroup(QStringLiteral("Screen"));
+    QToolButton *full = smallButton(QStringLiteral("Full screen"), screen);
+    full->setDefaultAction(m_actions->get(ActionId::FullScreen));
+    screen->addWidget(full);
+    QToolButton *thumb = smallButton(QStringLiteral("Thumbnail"), screen);
+    thumb->setDefaultAction(m_actions->get(ActionId::Thumbnail));
+    screen->addWidget(thumb);
+
+    RibbonGroup *themeGroup = view->addGroup(QStringLiteral("Theme"));
+    for (ActionId id : { ActionId::ThemeAuto, ActionId::ThemeLight, ActionId::ThemeDark }) {
+        QToolButton *button = smallButton(m_actions->get(id)->text(), themeGroup);
+        button->setDefaultAction(m_actions->get(id));
+        themeGroup->addWidget(button);
+    }
 
     m_ribbon->setCurrentTab(0);
 }

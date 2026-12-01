@@ -75,6 +75,12 @@ RibbonTab *Ribbon::addTab(const QString &title)
     return tab;
 }
 
+void Ribbon::addTabWidget(RibbonTab *tab)
+{
+    if (tab)
+        m_tabs->addTab(tab, tab->title());
+}
+
 void Ribbon::setCurrentTab(int index)
 {
     m_tabs->setCurrentIndex(index);
