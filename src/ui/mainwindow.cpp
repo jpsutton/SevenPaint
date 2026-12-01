@@ -10,6 +10,10 @@
 #include "core/selection.h"
 #include "core/settings.h"
 #include "core/tools/toolmanager.h"
+#include "dialogs/about.h"
+#include "dialogs/editcolors.h"
+#include "dialogs/properties.h"
+#include "dialogs/resizeskew.h"
 #include "platform/platform.h"
 #include "ribbon/ribbon.h"
 #include "theme.h"
@@ -110,6 +114,7 @@ void MainWindow::buildActions()
     add(A::FlipHorizontal, QStringLiteral("Flip horizontal"));
     add(A::FlipVertical, QStringLiteral("Flip vertical"));
     add(A::InvertColors, QStringLiteral("Invert colours"), QKeySequence(QStringLiteral("Ctrl+Shift+I")));
+    add(A::EditColors, QStringLiteral("Edit colours"));
 
     add(A::ShowRulers, QStringLiteral("Rulers"), QKeySequence(QStringLiteral("Ctrl+R")));
     add(A::ShowGrid, QStringLiteral("Gridlines"), QKeySequence(QStringLiteral("Ctrl+G")));
@@ -177,10 +182,17 @@ void MainWindow::buildActions()
     connect(m_actions->get(A::WallpaperFill), &QAction::triggered, this, [this] { setWallpaper(0); });
     connect(m_actions->get(A::WallpaperTile), &QAction::triggered, this, [this] { setWallpaper(1); });
     connect(m_actions->get(A::WallpaperCenter), &QAction::triggered, this, [this] { setWallpaper(2); });
-    connect(m_actions->get(A::About), &QAction::triggered, this, [this] {
-        QMessageBox::about(this, QStringLiteral("About Paint"),
-            QStringLiteral("Paint %1\nA Qt 6 port of the Windows 7 Paint re-implementation.")
-                .arg(QString::fromLatin1(lp::AppVersion)));
+    connect(m_actions->get(A::About), &QAction::triggered, this, [this] { showAbout(this); });
+    connect(m_actions->get(A::Properties), &QAction::triggered, this, [this] {
+        PropertiesDialog dialog(m_editor.get(), this);
+        dialog.exec();
+    });
+    connect(m_actions->get(A::Resize), &QAction::triggered, this, [this] {
+        ResizeSkewDialog dialog(m_editor.get(), this);
+        dialog.exec();
+    });
+    connect(m_actions->get(A::EditColors), &QAction::triggered, this, [this] {
+        editColors(m_editor.get(), this);
     });
 
     for (A a : { A::ShowRulers, A::ShowGrid, A::ShowStatusBar, A::TransparentSelection,
