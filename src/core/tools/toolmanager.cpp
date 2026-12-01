@@ -12,6 +12,8 @@
 
 #include <QPainter>
 
+#include "selecttool.h"
+
 namespace lp {
 
 namespace {
@@ -76,8 +78,9 @@ void ToolManager::ensureTools()
     t[size_t(int(ToolId::Zoom))] = makeZoomTool();
     t[size_t(int(ToolId::Brush))] = makeBrushTool();
     t[size_t(int(ToolId::Text))] = std::make_unique<TextTool>();
-    // Select and shape tools are still being ported; they are registered by
-    // their own agents once ready.
+    t[size_t(int(ToolId::SelectRect))] = std::make_unique<SelectTool>(SelectTool::Kind::Rect);
+    t[size_t(int(ToolId::SelectFree))] = std::make_unique<SelectTool>(SelectTool::Kind::Free);
+    // The shape tool is registered once A3 lands.
     for (auto &tool : t) {
         if (tool)
             tool->setEditor(&m_editor);
