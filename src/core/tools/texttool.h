@@ -9,6 +9,8 @@
 #include <QRectF>
 #include <QString>
 
+class QTextLayout;
+
 namespace lp {
 
 class TextTool : public Tool {
@@ -30,6 +32,7 @@ public:
 private:
     QFont textFont() const;
     void setupLayout(QTextLayout &layout) const;
+    void layoutText(QTextLayout &layout) const;
     void fit();
     void redraw();
     void setActive(bool active);
