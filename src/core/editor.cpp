@@ -243,6 +243,11 @@ void Editor::notifyStatus()
     emit statusChanged();
 }
 
+void Editor::notifyTextEditing(bool active)
+{
+    emit textEditingChanged(active);
+}
+
 void Editor::raiseError(const QString &message)
 {
     emit errorRaised(message);

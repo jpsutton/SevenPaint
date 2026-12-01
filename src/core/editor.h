@@ -79,6 +79,7 @@ public:
     void notifyUiState();
     void notifyCursor();
     void notifyStatus();
+    void notifyTextEditing(bool active);
     void raiseError(const QString &message);
     void setZoom(double zoom, QPointF anchor = QPointF(-1, -1));
 
