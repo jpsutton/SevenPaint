@@ -5,6 +5,7 @@
 #include "types.h"
 
 #include <QImage>
+#include <QRect>
 
 namespace lp {
 
@@ -17,6 +18,11 @@ void invertImage(QImage &image);
 QImage stretchSkewImage(const QImage &src, int newW, int newH,
                         double skewXDeg, double skewYDeg,
                         Rgb background, bool transparentBackground);
+QImage cropImage(const QImage &src, const QRect &rect, Rgb fill);
+QImage resizeCanvasImage(const QImage &src, int w, int h, Rgb fill);
+
+// Black-and-white threshold (CImageAttr): 50% luminance, opaque output.
+void monochromeImage(QImage &image);
 
 QRgb rgbToPx(Rgb color);
 Rgb pxToRgb(QRgb pixel);

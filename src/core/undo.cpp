@@ -16,6 +16,13 @@ void UndoStack::cancel()
     m_pending = QImage();
 }
 
+QImage UndoStack::takePending()
+{
+    const QImage pending = m_pending;
+    m_pending = QImage();
+    return pending;
+}
+
 void UndoStack::commit(const QImage &image)
 {
     if (m_pending.isNull())
