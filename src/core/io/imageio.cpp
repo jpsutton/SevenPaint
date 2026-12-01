@@ -25,14 +25,30 @@ QString formatFromPath(const QString &path)
         return QStringLiteral("tiff");
     if (ext == "ico")
         return QStringLiteral("ico");
-    if (ext == "svg")
-        return QStringLiteral("svg");
     return QStringLiteral("png");
+}
+
+static bool qtWriterSupports(const QString &format)
+{
+    const QList<QByteArray> formats = QImageWriter::supportedImageFormats();
+    return formats.contains(format.toLatin1())
+        || (format == "jpeg" && formats.contains(QByteArrayLiteral("jpg")));
 }
 
 QStringList supportedSaveFormats()
 {
-    return { "png", "jpeg", "bmp24", "bmp8", "bmp4", "bmp1", "gif", "tiff", "ico" };
+    // The BMP variants and GIF use our own writers. The rest depend on the
+    // image format plugins that are deployed at run time.
+    QStringList formats { "bmp24", "bmp8", "bmp4", "bmp1", "gif" };
+    if (qtWriterSupports(QStringLiteral("png")))
+        formats.prepend(QStringLiteral("png"));
+    if (qtWriterSupports(QStringLiteral("jpeg")))
+        formats.insert(1, QStringLiteral("jpeg"));
+    if (qtWriterSupports(QStringLiteral("tiff")))
+        formats.append(QStringLiteral("tiff"));
+    if (qtWriterSupports(QStringLiteral("ico")))
+        formats.append(QStringLiteral("ico"));
+    return formats;
 }
 
 bool loadImage(const QString &path, QImage *image, double *dpiX, double *dpiY,
@@ -74,6 +90,12 @@ bool saveImage(const QImage &image, const QString &path, const QString &format,
         return saveBmp(image, path, 1, dpiX, dpiY, error);
     if (format == "gif")
         return saveGif(image, path, error);
+
+    if (!qtWriterSupports(format)) {
+        if (error)
+            *error = QStringLiteral("unsupported image format: %1").arg(format);
+        return false;
+    }
 
     QImage out = image;
     out.setDotsPerMeterX(int(std::lround(dpiX / 0.0254)));

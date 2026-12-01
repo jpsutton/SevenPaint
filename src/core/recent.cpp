@@ -20,7 +20,7 @@ void RecentFiles::load()
     m_entries.clear();
     for (int i = 0; i < MaxEntries; ++i) {
         const QString value = s.value(QStringLiteral("File%1").arg(i)).toString();
-        if (!value.isEmpty())
+        if (!value.isEmpty() && !m_entries.contains(value))
             m_entries.append(value);
     }
     s.endGroup();

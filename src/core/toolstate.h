@@ -45,6 +45,8 @@ struct ToolState {
     bool showGrid = false;
     bool showStatus = true;
     ThemeMode themeMode = ThemeMode::Auto;
+    int bmpWidth = 0;   // last window/canvas size (0 = unset)
+    int bmpHeight = 0;
 };
 
 } // namespace lp

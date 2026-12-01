@@ -4,6 +4,8 @@
 
 #include <QImage>
 
+#include <cstdio>
+
 namespace lp {
 
 bool convertImage(const QString &input, const QString &output,
@@ -23,8 +25,11 @@ int runConvert(int argc, char **argv)
     const QString out = QString::fromLocal8Bit(argv[3]);
     const QString fmt = argc >= 5 ? QString::fromLocal8Bit(argv[4]) : formatFromPath(out);
     QString error;
-    if (!convertImage(QString::fromLocal8Bit(argv[2]), out, fmt, &error))
+    if (!convertImage(QString::fromLocal8Bit(argv[2]), out, fmt, &error)) {
+        std::fprintf(stderr, "linpaint: %s\n",
+                     qPrintable(error.isEmpty() ? QStringLiteral("failed") : error));
         return 1;
+    }
     return 0;
 }
 

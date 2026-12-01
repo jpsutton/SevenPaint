@@ -11,7 +11,7 @@
 int main(int argc, char **argv)
 {
     // --convert runs before any window exists.
-    if (argc >= 4 && std::strcmp(argv[1], "--convert") == 0) {
+    if (argc >= 2 && std::strcmp(argv[1], "--convert") == 0) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
         QGuiApplication app(argc, argv);
         QCoreApplication::setOrganizationName(QStringLiteral("jpsutton"));
