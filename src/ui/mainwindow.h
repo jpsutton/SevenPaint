@@ -6,6 +6,7 @@
 #include <memory>
 
 class QLabel;
+class QMenu;
 class QSlider;
 
 namespace lp {
@@ -74,6 +75,7 @@ private:
     QLabel *m_statusFile = nullptr;
     QLabel *m_statusZoom = nullptr;
     QSlider *m_zoomSlider = nullptr;
+    QMenu *m_fileMenu = nullptr;
     ThumbnailWindow *m_thumbnail = nullptr;
     FullScreenView *m_fullscreen = nullptr;
     bool m_updatingZoom = false;

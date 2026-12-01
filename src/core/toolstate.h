@@ -41,7 +41,7 @@ struct ToolState {
 
     // View state.
     double zoom = 1.0;
-    bool showRulers = true;
+    bool showRulers = false;
     bool showGrid = false;
     bool showStatus = true;
     ThemeMode themeMode = ThemeMode::Auto;

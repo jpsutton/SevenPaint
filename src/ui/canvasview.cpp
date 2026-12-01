@@ -5,6 +5,7 @@
 #include "core/tools/toolmanager.h"
 #include "cursors.h"
 #include "rulers.h"
+#include "theme.h"
 
 #include <QContextMenuEvent>
 #include <QInputMethodEvent>
@@ -220,7 +221,8 @@ void CanvasView::paintEvent(QPaintEvent *)
 {
     syncViewInfo();
     QPainter painter(viewport());
-    painter.fillRect(viewport()->rect(), palette().window());
+    const UiPalette ui = m_editor ? uiPalette(m_editor->state.themeMode) : uiPalette(ThemeMode::Light);
+    painter.fillRect(viewport()->rect(), ui.workspace);
 
     if (!m_editor || m_editor->document.image.isNull())
         return;
@@ -229,8 +231,10 @@ void CanvasView::paintEvent(QPaintEvent *)
     const QRectF target = t.imageRectToWidget(QRectF(m_editor->document.rect()));
 
     // Shadow.
+    QColor shadow = ui.shadow;
+    shadow.setAlphaF(ui.shadowAlpha);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(0, 0, 0, 40));
+    painter.setBrush(shadow);
     painter.drawRect(target.translated(3, 3));
 
     painter.setRenderHint(QPainter::SmoothPixmapTransform, m_zoom < 1.0);

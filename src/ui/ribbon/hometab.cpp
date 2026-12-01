@@ -116,35 +116,37 @@ HomeTab::HomeTab(Editor *editor, Actions *actions, QWidget *parent)
     }
     tools->addLayout(toolGrid);
 
-    // Brushes and shapes
+    // Brushes
     RibbonGroup *brushes = addGroup(QStringLiteral("Brushes"));
     QToolButton *brushButton = makeButton(QStringLiteral("brushes"), QString(), true, brushes);
     brushButton->setMenu(brushMenu());
     brushButton->setPopupMode(QToolButton::InstantPopup);
     brushes->addWidget(brushButton);
 
-    QToolButton *shapeButton = makeButton(QStringLiteral("shape"), QString(), true, brushes);
+    // Shapes
+    RibbonGroup *shapes = addGroup(QStringLiteral("Shapes"));
+    QToolButton *shapeButton = makeButton(QStringLiteral("shape"), QString(), true, shapes);
     shapeButton->setMenu(shapeMenu());
     shapeButton->setPopupMode(QToolButton::InstantPopup);
-    brushes->addWidget(shapeButton);
+    shapes->addWidget(shapeButton);
 
-    // Size / outline / fill
+    QToolButton *outlineButton = makeButton(QStringLiteral("outline"), QStringLiteral("Outline"), false, shapes);
+    outlineButton->setMenu(mediaMenu(false));
+    outlineButton->setPopupMode(QToolButton::InstantPopup);
+    shapes->addWidget(outlineButton);
+
+    QToolButton *fillButton = makeButton(QStringLiteral("shapefill"), QStringLiteral("Fill"), false, shapes);
+    fillButton->setMenu(mediaMenu(true));
+    fillButton->setPopupMode(QToolButton::InstantPopup);
+    shapes->addWidget(fillButton);
+
+    // Size
     RibbonGroup *stroke = addGroup(QStringLiteral("Size"));
     QToolButton *sizeButton = makeButton(QStringLiteral("size"), QString(), true, stroke);
     m_sizeMenu = sizeMenu();
     sizeButton->setMenu(m_sizeMenu);
     sizeButton->setPopupMode(QToolButton::InstantPopup);
     stroke->addWidget(sizeButton);
-
-    QToolButton *outlineButton = makeButton(QStringLiteral("outline"), QStringLiteral("Outline"), false, stroke);
-    outlineButton->setMenu(mediaMenu(false));
-    outlineButton->setPopupMode(QToolButton::InstantPopup);
-    stroke->addWidget(outlineButton);
-
-    QToolButton *fillButton = makeButton(QStringLiteral("shapefill"), QStringLiteral("Fill"), false, stroke);
-    fillButton->setMenu(mediaMenu(true));
-    fillButton->setPopupMode(QToolButton::InstantPopup);
-    stroke->addWidget(fillButton);
 
     // Colours
     RibbonGroup *colors = addGroup(QStringLiteral("Colours"));

@@ -249,7 +249,7 @@ void textGlyph(QPainter &p, const QString &text, double x, double y, double px, 
 enum class IconId {
     Paste, Cut, Copy, Select, SelectFree, SelectAll, InvertSel, Delete, Transparent, Crop,
     Resize, Rotate, RotateLeft, Rotate180, FlipV, FlipH, Pencil, Fill, Text, Eraser, Picker,
-    Zoom, ZoomIn, ZoomOut, Zoom100, Brushes, Outline, ShapeFill, Size, EditColors, Save, Undo,
+    Zoom, ZoomIn, ZoomOut, Zoom100, Brushes, Shapes, Outline, ShapeFill, Size, EditColors, Save, Undo,
     Redo, New, Open, SaveAs, Print, Scanner, Email, Wallpaper, Properties, About, Exit, Rulers,
     Grid, StatusBar, FullScreen, Thumbnail, Opaque, Transp, File, Count
 };
@@ -275,6 +275,7 @@ constexpr Entry kEntries[] = {
     { "cur-picker", IconId::Picker }, { "zoom", IconId::Zoom }, { "cur-zoom", IconId::Zoom },
     { "zoom-in", IconId::ZoomIn }, { "zoom-out", IconId::ZoomOut },
     { "zoom-100", IconId::Zoom100 }, { "brushes", IconId::Brushes },
+    { "brushes", IconId::Brushes }, { "shape", IconId::Shapes }, { "shapes", IconId::Shapes },
     { "outline", IconId::Outline }, { "shapefill", IconId::ShapeFill }, { "size", IconId::Size },
     { "edit-colors", IconId::EditColors }, { "save", IconId::Save }, { "undo", IconId::Undo },
     { "redo", IconId::Redo }, { "new", IconId::New }, { "open", IconId::Open },
@@ -459,6 +460,39 @@ void drawBody(QPainter &p, IconId id, bool dark)
         break;
     case IconId::Brushes:
         brushesShape(p, dark);
+        break;
+    case IconId::Shapes:
+        setPen(p, 0x2050A0, dark, 0.8);
+        p.setBrush(iconColor(0x9EC4EA, dark));
+        for (int i = 0; i < 9; ++i) {
+            const QRectF cell(1.0 + (i % 3) * 4.8, 1.0 + (i / 3) * 4.8, 4.2, 4.2);
+            switch (i % 5) {
+            case 0: p.drawEllipse(cell); break;
+            case 1: p.drawRect(cell); break;
+            case 2: {
+                QPainterPath tri;
+                tri.moveTo(cell.center().x(), cell.top());
+                tri.lineTo(cell.bottomRight());
+                tri.lineTo(cell.bottomLeft());
+                tri.closeSubpath();
+                p.drawPath(tri);
+                break;
+            }
+            case 3: {
+                QPainterPath diamond;
+                diamond.moveTo(cell.center().x(), cell.top());
+                diamond.lineTo(cell.right(), cell.center().y());
+                diamond.lineTo(cell.center().x(), cell.bottom());
+                diamond.lineTo(cell.left(), cell.center().y());
+                diamond.closeSubpath();
+                p.drawPath(diamond);
+                break;
+            }
+            default:
+                p.drawRoundedRect(cell, 1.0, 1.0);
+                break;
+            }
+        }
         break;
     case IconId::Outline: {
         p.setBrush(Qt::NoBrush);

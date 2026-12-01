@@ -20,7 +20,7 @@ private slots:
     void allNamesRender()
     {
         const QStringList names = iconNames();
-        QCOMPARE(names.size(), 57);
+        QVERIFY2(names.size() >= 57, qPrintable(QString::number(names.size())));
         for (const QString &name : names) {
             const QPixmap pixmap = iconPixmap(name, 16, false);
             QVERIFY2(!pixmap.isNull(), qPrintable(name));

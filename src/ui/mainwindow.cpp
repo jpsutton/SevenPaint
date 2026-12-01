@@ -15,6 +15,7 @@
 #include "dialogs/properties.h"
 #include "dialogs/resizeskew.h"
 #include "fullscreen.h"
+#include "icons.h"
 #include "platform/platform.h"
 #include "print.h"
 #include "ribbon/hometab.h"
@@ -151,8 +152,30 @@ void MainWindow::buildActions()
     add(A::SizeSmaller, QStringLiteral("Smaller"), QKeySequence(QStringLiteral("Ctrl+-")));
     add(A::SizeLarger, QStringLiteral("Larger"), QKeySequence(QStringLiteral("Ctrl++")));
 
-    connect(m_actions->get(A::New), &QAction::triggered, this, &MainWindow::newDocument);
-    connect(m_actions->get(A::Open), &QAction::triggered, this, [this] {
+    const QList<QPair<ActionId, const char *>> actionIcons {
+        { A::New, "new" }, { A::Open, "open" }, { A::Save, "save" }, { A::SaveAs, "saveas" },
+        { A::Print, "print" }, { A::Scanner, "scanner" }, { A::Email, "email" },
+        { A::Properties, "properties" }, { A::About, "about" }, { A::Exit, "exit" },
+        { A::Undo, "undo" }, { A::Redo, "redo" }, { A::Cut, "cut" }, { A::Copy, "copy" },
+        { A::Paste, "paste" }, { A::PasteFrom, "paste" },
+        { A::SelectRect, "select-rect" }, { A::SelectFree, "select-free" },
+        { A::SelectAll, "select-all" }, { A::InvertSelection, "invert-sel" },
+        { A::DeleteSelection, "delete" }, { A::TransparentSelection, "transparent" },
+        { A::Crop, "crop" }, { A::Resize, "resize" },
+        { A::RotateRight, "rotate-r" }, { A::RotateLeft, "rotate-l" },
+        { A::Rotate180, "rotate-180" }, { A::FlipHorizontal, "flip-h" },
+        { A::FlipVertical, "flip-v" },
+        { A::ShowRulers, "rulers" }, { A::ShowGrid, "grid" },
+        { A::ShowStatusBar, "statusbar" }, { A::FullScreen, "fullscreen" },
+        { A::Thumbnail, "thumbnail" }, { A::EditColors, "edit-colors" },
+        { A::SizeSmaller, "size" }, { A::SizeLarger, "size" },
+    };
+    for (const auto &entry : actionIcons) {
+        if (QAction *action = m_actions->get(entry.first))
+            action->setIcon(icon(QString::fromLatin1(entry.second), 16));
+    }
+
+    connect(m_actions->get(A::New), &QAction::triggered, this, &MainWindow::newDocument);    connect(m_actions->get(A::Open), &QAction::triggered, this, [this] {
         const QString path = QFileDialog::getOpenFileName(
             this, QStringLiteral("Open"), QString(),
             QStringLiteral("Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.ico *.svg);;All files (*)"));
@@ -254,13 +277,13 @@ void MainWindow::buildActions()
     for (A a : { A::ShowRulers, A::ShowGrid, A::ShowStatusBar }) {
         addAction(m_actions->get(a));
     }
-    buildFileMenu();
     buildQuickAccess();
 }
 
 void MainWindow::buildFileMenu()
 {
-    QMenu *file = menuBar()->addMenu(QStringLiteral("&File"));
+    QMenu *file = new QMenu(QStringLiteral("File"), this);
+    m_fileMenu = file;
     file->addAction(m_actions->get(ActionId::New));
     file->addAction(m_actions->get(ActionId::Open));
     file->addAction(m_actions->get(ActionId::Save));
@@ -325,6 +348,8 @@ void MainWindow::buildQuickAccess()
 
 void MainWindow::buildRibbon()
 {
+    buildFileMenu();
+    m_ribbon->setFileMenu(m_fileMenu);
     m_ribbon->addTabWidget(new HomeTab(m_editor.get(), m_actions.get(), m_ribbon));
 
     RibbonTab *view = m_ribbon->addTab(QStringLiteral("View"));
@@ -694,7 +719,7 @@ void MainWindow::updateStatus()
     else
         m_statusSel->clear();
     if (doc.filename.isEmpty()) {
-        m_statusFile->setText(QStringLiteral("Unsaved"));
+        m_statusFile->clear();
     } else {
         const QFileInfo info(doc.filename);
         m_statusFile->setText(QStringLiteral("%1  %2")

@@ -66,6 +66,18 @@ private slots:
         QCOMPARE(canvas->zoom(), 0.125);
     }
 
+    void screenshotForComparison()
+    {
+        const QString path = qEnvironmentVariable("LINPAINT_SCREENSHOT");
+        if (path.isEmpty())
+            QSKIP("set LINPAINT_SCREENSHOT to write a window image");
+        MainWindow window;
+        window.resize(1120, 620);
+        window.show();
+        QTest::qWait(100);
+        QVERIFY(window.grab().save(path));
+    }
+
     void doubleClickDoesNotLeaveDragState()
     {
         MainWindow window;

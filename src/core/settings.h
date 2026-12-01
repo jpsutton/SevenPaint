@@ -10,7 +10,7 @@ namespace lp {
 class Editor;
 
 struct Settings {
-    bool showRulers = true;
+    bool showRulers = false;
     bool showStatus = true;
     bool showGrid = false;
     int bmpWidth = 0;

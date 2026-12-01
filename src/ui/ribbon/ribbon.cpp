@@ -81,6 +81,18 @@ void Ribbon::addTabWidget(RibbonTab *tab)
         m_tabs->addTab(tab, tab->title());
 }
 
+void Ribbon::setFileMenu(QMenu *menu)
+{
+    if (!menu)
+        return;
+    auto *button = new QToolButton(m_tabs);
+    button->setObjectName(QStringLiteral("fileButton"));
+    button->setText(QStringLiteral("File"));
+    button->setPopupMode(QToolButton::InstantPopup);
+    button->setMenu(menu);
+    m_tabs->setCornerWidget(button, Qt::TopLeftCorner);
+}
+
 void Ribbon::setCurrentTab(int index)
 {
     m_tabs->setCurrentIndex(index);

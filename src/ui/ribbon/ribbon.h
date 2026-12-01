@@ -42,6 +42,7 @@ public:
     explicit Ribbon(QWidget *parent = nullptr);
     RibbonTab *addTab(const QString &title);
     void addTabWidget(RibbonTab *tab);
+    void setFileMenu(QMenu *menu);
     void setCurrentTab(int index);
     void setCurrentTabWidget(RibbonTab *tab);
     void setTabVisible(RibbonTab *tab, bool visible);
