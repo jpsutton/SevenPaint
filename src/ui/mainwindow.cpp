@@ -486,6 +486,7 @@ bool MainWindow::openFile(const QString &path)
 
 bool MainWindow::saveFile()
 {
+    m_editor->toolCommitPending();
     if (m_editor->document.filename.isEmpty())
         return saveFileAs();
     QString error;
@@ -502,6 +503,7 @@ bool MainWindow::saveFile()
 
 bool MainWindow::saveFileAs()
 {
+    m_editor->toolCommitPending();
     const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     QString selectedFilter;
     QString path = QFileDialog::getSaveFileName(
@@ -557,6 +559,7 @@ bool MainWindow::saveFileAs()
 
 bool MainWindow::saveFileAsFormat(const QString &format)
 {
+    m_editor->toolCommitPending();
     const QHash<QString, QString> filters {
         { QStringLiteral("png"), QStringLiteral("PNG (*.png)") },
         { QStringLiteral("jpeg"), QStringLiteral("JPEG (*.jpg *.jpeg)") },

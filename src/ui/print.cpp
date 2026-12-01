@@ -52,6 +52,7 @@ void preparePrinter(QPrinter &printer)
 
 void printImage(Editor *editor, QWidget *parent, bool preview)
 {
+    editor->toolCommitPending();
     QPrinter printer(QPrinter::HighResolution);
     preparePrinter(printer);
 
