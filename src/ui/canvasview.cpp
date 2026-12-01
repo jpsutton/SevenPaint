@@ -435,6 +435,8 @@ void CanvasView::leaveEvent(QEvent *event)
     m_mouseImage = QPoint(-1, -1);
     if (m_editor)
         m_editor->notifyStatus();
+    emit mouseMoved(m_mouseImage);
+    updateRulers();
     QAbstractScrollArea::leaveEvent(event);
 }
 
@@ -550,9 +552,15 @@ void CanvasView::updateMouse(QPoint widgetPos)
 {
     const QPointF image = widgetToImage(widgetPos);
     m_mouseImage = QPoint(int(std::floor(image.x())), int(std::floor(image.y())));
+    if (m_editor && (m_mouseImage.x() < 0 || m_mouseImage.y() < 0
+                     || m_mouseImage.x() >= m_editor->document.width()
+                     || m_mouseImage.y() >= m_editor->document.height())) {
+        m_mouseImage = QPoint(-1, -1);
+    }
     if (m_editor)
         m_editor->notifyStatus();
     emit mouseMoved(m_mouseImage);
+    updateRulers();
     updateCursor();
 }
 
