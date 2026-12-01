@@ -84,7 +84,7 @@ jobs:
 
       - name: Golden hash manifest
         shell: bash
-        run: ${{ matrix.python }} tests/hash_goldens.py > "golden-${{ matrix.label }}.txt"
+        run: ${{ matrix.python }} tests/hash_goldens.py build/tests/selftest-out > "golden-${{ matrix.label }}.txt"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -103,7 +103,10 @@ jobs:
       - name: Compare golden hashes
         run: |
           ls -l golden-*.txt
-          for f in golden-Linux-arm64.txt golden-Windows-x64.txt golden-macOS.txt; do
+          for f in golden-*.txt; do
+            case "$f" in
+              golden-Linux-x86_64.txt) continue ;;
+            esac
             diff -u golden-Linux-x86_64.txt "$f"
           done
 
