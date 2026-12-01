@@ -22,8 +22,10 @@ int main(int argc, char **argv)
 
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("jpsutton"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("io.github.jpsutton"));
     QCoreApplication::setApplicationName(QString::fromLatin1(lp::AppName));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(lp::AppVersion));
+    QGuiApplication::setDesktopFileName(QString::fromLatin1(lp::AppId));
 
     lp::applyTheme(app, lp::ThemeMode::Auto);
 
