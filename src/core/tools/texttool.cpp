@@ -187,7 +187,6 @@ bool TextTool::key(const KeyEvent &e)
     const bool ctrl = e.mods & Mod::Control;
     const bool shift = e.mods & Mod::Shift;
     const bool alt = e.mods & Mod::Alt;
-    const int oldCursor = m_cursor;
     const int length = m_text.size();
 
     switch (e.key) {
@@ -252,16 +251,26 @@ bool TextTool::key(const KeyEvent &e)
         commit();
         return true;
     case Key::A:
-        if (!ctrl)
+        if (!ctrl) {
+            if (!e.text.isEmpty()) {
+                insertText(e.text);
+                return true;
+            }
             return false;
+        }
         m_anchor = 0;
         m_cursor = length;
         redraw();
         return true;
     case Key::C:
     case Key::X:
-        if (!ctrl)
+        if (!ctrl) {
+            if (!e.text.isEmpty()) {
+                insertText(e.text);
+                return true;
+            }
             return false;
+        }
         if (m_cursor != m_anchor && m_editor->clipboard()) {
             const int a = std::min(m_cursor, m_anchor);
             const int b = std::max(m_cursor, m_anchor);
@@ -271,8 +280,13 @@ bool TextTool::key(const KeyEvent &e)
         }
         break;
     case Key::V:
-        if (!ctrl)
+        if (!ctrl) {
+            if (!e.text.isEmpty()) {
+                insertText(e.text);
+                return true;
+            }
             return false;
+        }
         if (m_editor->clipboard())
             insertText(m_editor->clipboard()->text());
         return true;
@@ -284,8 +298,21 @@ bool TextTool::key(const KeyEvent &e)
         return false;
     }
 
-    if (!shift && oldCursor != m_cursor)
-        m_anchor = m_cursor;
+    switch (e.key) {
+    case Key::Left:
+    case Key::Right:
+    case Key::Up:
+    case Key::Down:
+    case Key::Home:
+    case Key::End:
+    case Key::Backspace:
+    case Key::Delete:
+        if (!shift)
+            m_anchor = m_cursor;
+        break;
+    default:
+        break;
+    }
     fit();
     redraw();
     return true;
