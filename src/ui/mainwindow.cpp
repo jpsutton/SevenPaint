@@ -32,6 +32,7 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QLabel>
+#include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -53,6 +54,8 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle(QStringLiteral("Untitled - Paint"));
     resize(1000, 700);
 
+    loadSettings(*m_editor);
+
     m_clipboard = std::make_unique<QtClipboardPort>(QGuiApplication::clipboard());
     m_editor->setClipboard(m_clipboard.get());
 
@@ -68,6 +71,7 @@ MainWindow::MainWindow(QWidget *parent)
     connectEditor();
 
     newDocument();
+    refreshTheme();
 }
 
 MainWindow::~MainWindow() = default;
@@ -389,6 +393,12 @@ void MainWindow::newDocument()
     QSize available = screen ? screen->availableGeometry().size() : QSize(1024, 768);
     int width = qMax(320, int(available.width() * 0.8) - 60);
     int height = qMax(240, int(available.height() * 0.8) - 230);
+    // CPBApp::InitInstance ignores stored sizes above 5000.
+    if (m_editor->state.bmpWidth > 0 && m_editor->state.bmpHeight > 0
+        && m_editor->state.bmpWidth <= 5000 && m_editor->state.bmpHeight <= 5000) {
+        width = m_editor->state.bmpWidth;
+        height = m_editor->state.bmpHeight;
+    }
 
     QImage image(width, height, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::white);
@@ -475,6 +485,8 @@ bool MainWindow::confirmDiscard()
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (confirmDiscard()) {
+        m_editor->state.bmpWidth = m_editor->document.width();
+        m_editor->state.bmpHeight = m_editor->document.height();
         saveSettings(*m_editor);
         event->accept();
     } else {
@@ -491,8 +503,20 @@ void MainWindow::updateStatus()
 {
     const Document &doc = m_editor->document;
     m_statusSize->setText(QStringLiteral("%1 x %2").arg(doc.width()).arg(doc.height()));
-    m_statusFile->setText(doc.filename.isEmpty() ? QStringLiteral("Unsaved")
-                                                : QFileInfo(doc.filename).fileName());
+    if (m_editor->selection.active)
+        m_statusSel->setText(QStringLiteral("%1 x %2")
+                                 .arg(m_editor->selection.rect.width())
+                                 .arg(m_editor->selection.rect.height()));
+    else
+        m_statusSel->clear();
+    if (doc.filename.isEmpty()) {
+        m_statusFile->setText(QStringLiteral("Unsaved"));
+    } else {
+        const QFileInfo info(doc.filename);
+        m_statusFile->setText(QStringLiteral("%1  %2")
+                                 .arg(info.fileName(),
+                                      QLocale().formattedDataSize(info.size())));
+    }
     m_statusZoom->setText(QStringLiteral("%1%").arg(m_canvas->zoom() * 100.0, 0, 'f', 1));
 }
 
