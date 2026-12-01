@@ -1,15 +1,118 @@
 #include "theme.h"
+#include "platform/platform.h"
 
 #include <QApplication>
+#include <QFile>
+#include <QFont>
+#include <QFontDatabase>
 #include <QPalette>
 #include <QStyleFactory>
 #include <QStyleHints>
 
+// resources.qrc is compiled into the static UI library, so its initialiser is
+// only pulled in when something references it.
+static void initLinpaintResources()
+{
+    Q_INIT_RESOURCE(resources);
+}
+
 namespace lp {
+
+namespace {
+
+ThemeMode s_mode = ThemeMode::Auto;
+
+QStringList s_fontFamilies;
+
+void watchColorScheme(QApplication &app)
+{
+    static bool connected = false;
+    if (connected)
+        return;
+    connected = true;
+
+    QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app,
+                     [&app](Qt::ColorScheme) {
+                         if (s_mode == ThemeMode::Auto)
+                             applyTheme(app, ThemeMode::Auto);
+                     });
+    QObject::connect(&PlatformServices::instance(), &PlatformServices::colorSchemeChanged, &app,
+                     [&app](bool) {
+                         if (s_mode == ThemeMode::Auto)
+                             applyTheme(app, ThemeMode::Auto);
+                     });
+}
+
+QString firstFamilyContaining(const QString &needle)
+{
+    for (const QString &family : loadBundledFonts()) {
+        if (family.contains(needle, Qt::CaseInsensitive))
+            return family;
+    }
+    return {};
+}
+
+} // namespace
+
+QStringList loadBundledFonts()
+{
+    initLinpaintResources();
+    if (!s_fontFamilies.isEmpty())
+        return s_fontFamilies;
+
+    static const char *const files[] = {
+        ":/fonts/Carlito-Regular.ttf",  ":/fonts/Carlito-Bold.ttf",
+        ":/fonts/Carlito-Italic.ttf",   ":/fonts/Carlito-BoldItalic.ttf",
+        ":/fonts/Selawik-Regular.ttf",  ":/fonts/Selawik-Bold.ttf",
+        ":/fonts/Selawik-Light.ttf",    ":/fonts/Selawik-Semibold.ttf",
+        ":/fonts/Selawik-Semilight.ttf",
+    };
+    for (const char *file : files) {
+        const int id = QFontDatabase::addApplicationFont(QString::fromLatin1(file));
+        if (id < 0)
+            continue;
+        for (const QString &family : QFontDatabase::applicationFontFamilies(id)) {
+            if (!s_fontFamilies.contains(family))
+                s_fontFamilies.append(family);
+        }
+    }
+    return s_fontFamilies;
+}
+
+QString uiFontFamily()
+{
+    const QString family = firstFamilyContaining(QStringLiteral("Selawik"));
+    return family.isEmpty() ? QStringLiteral("Sans Serif") : family;
+}
+
+QString textFontFamily()
+{
+    const QString family = firstFamilyContaining(QStringLiteral("Carlito"));
+    return family.isEmpty() ? QStringLiteral("Serif") : family;
+}
+
+QString themeStyleSheet(bool dark)
+{
+    initLinpaintResources();
+    QFile file(dark ? QStringLiteral(":/qss/dark.qss") : QStringLiteral(":/qss/light.qss"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    return QString::fromUtf8(file.readAll());
+}
 
 bool systemPrefersDark()
 {
-    return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+    if (scheme == Qt::ColorScheme::Dark)
+        return true;
+    if (scheme == Qt::ColorScheme::Light)
+        return false;
+
+    // Qt could not tell (common on Linux): ask the settings portal.
+    bool dark = false;
+    if (PlatformServices::instance().systemColorScheme(&dark))
+        return dark;
+    return false;
 }
 
 UiPalette uiPalette(ThemeMode mode)
@@ -49,6 +152,9 @@ UiPalette uiPalette(ThemeMode mode)
 
 void applyTheme(QApplication &app, ThemeMode mode)
 {
+    s_mode = mode;
+    loadBundledFonts();
+    app.setFont(QFont(uiFontFamily()));
     app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 
     const UiPalette ui = uiPalette(mode);
@@ -79,24 +185,13 @@ void applyTheme(QApplication &app, ThemeMode mode)
         palette.setColor(QPalette::ToolTipText, Qt::black);
     }
     app.setPalette(palette);
-
-    const QString common = QStringLiteral(
-        "QLabel#ribbonGroupCaption { font-size: 0.85em; }");
-    const QString light = QStringLiteral(
-        "QTabWidget::pane { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:1 #E8EFF8); }"
-        "QLabel#ribbonGroupCaption { color: #3B4F6B; }"
-        "QToolButton:checked { background: #FCE4A8; }"
-        "QStatusBar { background: #DCE6F4; border-top: 1px solid #A8B8D0; }");
-    const QString dark = QStringLiteral(
-        "QTabWidget::pane { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #383D45, stop:1 #2E3238); }"
-        "QLabel#ribbonGroupCaption { color: #9FB0C8; }"
-        "QToolButton:checked { background: #5C4B1E; }"
-        "QStatusBar { background: #262A30; border-top: 1px solid #454B55; }");
-    app.setStyleSheet(common + (ui.dark ? dark : light));
+    app.setStyleSheet(themeStyleSheet(ui.dark));
 
     if (mode == ThemeMode::Light || mode == ThemeMode::Dark)
         QGuiApplication::styleHints()->setColorScheme(
             mode == ThemeMode::Dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+
+    watchColorScheme(app);
 }
 
 } // namespace lp
