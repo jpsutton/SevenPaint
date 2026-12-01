@@ -1,5 +1,7 @@
 #include "palette.h"
 
+#include <cmath>
+
 namespace lp {
 
 std::array<Rgb, 20> defaultPalette()
@@ -18,18 +20,13 @@ std::array<Rgb, 20> defaultPalette()
 
 void addCustomColor(Rgb colors[NCustomColors], int &count, Rgb color)
 {
-    int found = -1;
+    // CColors::AddNewColor: an existing (within 1e-3) colour is left where it
+    // is; otherwise the oldest slot is replaced.
     for (int i = 0; i < count; ++i) {
-        if (colors[i] == color) {
-            found = i;
-            break;
-        }
-    }
-    if (found >= 0) {
-        for (int i = found; i + 1 < count; ++i)
-            colors[i] = colors[i + 1];
-        colors[count - 1] = color;
-        return;
+        if (std::fabs(colors[i].r - color.r) < 1e-3
+            && std::fabs(colors[i].g - color.g) < 1e-3
+            && std::fabs(colors[i].b - color.b) < 1e-3)
+            return;
     }
     if (count < NCustomColors) {
         colors[count++] = color;

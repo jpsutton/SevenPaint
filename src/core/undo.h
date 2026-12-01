@@ -16,6 +16,7 @@ public:
     void begin(const QImage &image);     // snapshot at operation start
     void commit(const QImage &image);    // store the changed region
     void cancel();
+    QImage takePending();               // hand the snapshot to another operation
     void pushFull(const QImage &before, const QImage &after);
     bool undo(QImage &image);
     bool redo(QImage &image);
