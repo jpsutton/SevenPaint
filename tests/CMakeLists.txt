@@ -17,3 +17,10 @@ foreach(test_source ${LINPAINT_TEST_SOURCES})
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
 endforeach()
+
+if(TARGET linpaint)
+    add_test(NAME app_selftest COMMAND $<TARGET_FILE:linpaint>)
+    set_tests_properties(app_selftest PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LINPAINT_SELFTEST=${CMAKE_CURRENT_BINARY_DIR}/selftest-out"
+    )
+endif()
