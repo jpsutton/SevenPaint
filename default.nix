@@ -9,5 +9,5 @@ pkgs.stdenv.mkDerivation {
   };
   nativeBuildInputs = with pkgs; [ cmake ninja pkg-config qt6.wrapQtAppsHook ];
   buildInputs = with pkgs; [ qt6.qtbase qt6.qtimageformats qt6.qtsvg ];
-  cmakeFlags = [ "-DCMAKE_BUILD_TYPE=Release" ];
+  cmakeFlags = [ "-DCMAKE_BUILD_TYPE=Release" "-DBUILD_TESTING=OFF" ];
 }

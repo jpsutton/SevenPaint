@@ -8,29 +8,29 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
-  # Qt uses the file chooser portal inside Flatpak. Keep Pictures/Documents
-  # visible for the recent-pictures list and drag-and-drop paths.
+  # Qt uses the file chooser portal inside Flatpak. Keep Pictures visible for
+  # the recent-pictures list and drag-and-drop paths.
   - --filesystem=xdg-pictures
-  - --filesystem=xdg-documents
 modules:
   - name: linpaint
     buildsystem: cmake-ninja
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
-    build-commands:
-      - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app
-      - cmake --build build
-      - cmake --install build
-    post-install:
-      - desktop-file-edit --set-icon=io.github.jpsutton.Linpaint /app/share/applications/io.github.jpsutton.Linpaint.desktop
+      - -DBUILD_TESTING=OFF
     sources:
       - type: dir
         path: ..
         skip:
+          - .git
           - build
-          - build-qt
+          - build-*
           - linpaint
           - result
           - .flatpak-builder
           - flatpak/build-dir
           - flatpak/repo
+          - '*.flatpak'
+          - '*.AppImage'
+          - '*.tar.gz'
+          - '*.zip'
+          - '*.dmg'
