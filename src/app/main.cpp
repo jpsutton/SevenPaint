@@ -30,6 +30,7 @@ int main(int argc, char **argv)
     QCoreApplication::setApplicationVersion(QString::fromLatin1(lp::AppVersion));
     QGuiApplication::setDesktopFileName(QString::fromLatin1(lp::AppId));
 
+    lp::loadBundledFonts();
     lp::applyTheme(app, lp::ThemeMode::Auto);
 
     lp::MainWindow window;

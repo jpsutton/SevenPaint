@@ -31,6 +31,10 @@ TextTab::TextTab(Editor *editor, QWidget *parent)
     RibbonGroup *background = addGroup(QStringLiteral("Background"));
     m_opaque = toggle(QStringLiteral("Opaque"), QStringLiteral("Opaque background"), background);
     m_transparent = toggle(QStringLiteral("Transparent"), QStringLiteral("Transparent background"), background);
+    auto *backgroundGroup = new QButtonGroup(this);
+    backgroundGroup->setExclusive(true);
+    backgroundGroup->addButton(m_opaque);
+    backgroundGroup->addButton(m_transparent);
 
     connect(m_font, &QComboBox::currentTextChanged, this, [this](const QString &family) {
         m_editor->state.fontFamily = family;
