@@ -13,6 +13,7 @@
 #include <QPainter>
 
 #include "selecttool.h"
+#include "shapetool.h"
 
 namespace lp {
 
@@ -80,7 +81,7 @@ void ToolManager::ensureTools()
     t[size_t(int(ToolId::Text))] = std::make_unique<TextTool>();
     t[size_t(int(ToolId::SelectRect))] = std::make_unique<SelectTool>(SelectTool::Kind::Rect);
     t[size_t(int(ToolId::SelectFree))] = std::make_unique<SelectTool>(SelectTool::Kind::Free);
-    // The shape tool is registered once A3 lands.
+    t[size_t(int(ToolId::Shape))] = std::make_unique<ShapeTool>();
     for (auto &tool : t) {
         if (tool)
             tool->setEditor(&m_editor);
@@ -226,6 +227,8 @@ void ToolManager::setSize(int px)
         m_editor.state.brushSizePx[int(m_editor.state.brushKind)] = px;
     else
         m_editor.state.sizePx[int(m_current)] = px;
+    if (auto *shape = dynamic_cast<ShapeTool *>(currentTool()))
+        shape->refresh();
     m_editor.notifyUiState();
     m_editor.requestRedraw();
 }
