@@ -1,12 +1,32 @@
+#include "core/clipboardport.h"
 #include "core/editor.h"
+#include "core/tools/toolmanager.h"
 #include "ui/canvasview.h"
+#include "ui/dialogs/properties.h"
 #include "ui/mainwindow.h"
 
 #include <QtTest>
 
+#include <QComboBox>
 #include <QFileInfo>
+#include <QSpinBox>
 
 using namespace lp;
+
+class FakeClipboard : public ClipboardPort {
+public:
+    void setText(const QString &text) override { m_text = text; }
+    QString text() const override { return m_text; }
+    void setImage(const QImage &image) override { m_image = image; }
+    QImage image() const override { return m_image; }
+    void setUrls(const QList<QUrl> &urls) override { m_urls = urls; }
+    QList<QUrl> urls() const override { return m_urls; }
+
+private:
+    QString m_text;
+    QImage m_image;
+    QList<QUrl> m_urls;
+};
 
 class TstMainWindow : public QObject {
     Q_OBJECT
@@ -44,6 +64,73 @@ private slots:
         QCOMPARE(canvas->zoom(), 8.0);
         canvas->setZoom(0.001);
         QCOMPARE(canvas->zoom(), 0.125);
+    }
+
+    void doubleClickDoesNotLeaveDragState()
+    {
+        MainWindow window;
+        window.resize(800, 600);
+        window.show();
+        QTest::qWait(10);
+        CanvasView *canvas = window.canvas();
+        Editor *editor = window.editor();
+
+        const QPoint pos(50, 50);
+        QTest::mousePress(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, pos);
+        QTest::mouseRelease(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, pos);
+        QTest::mouseDClick(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, pos);
+        QTest::mouseRelease(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, pos);
+
+        const QImage afterClicks = editor->document.image;
+        QTest::mouseMove(canvas->viewport(), pos + QPoint(12, 12));
+        QCOMPARE(editor->document.image, afterClicks);
+    }
+
+    void spaceReachesTheTextTool()
+    {
+        MainWindow window;
+        window.resize(800, 600);
+        window.show();
+        QTest::qWait(10);
+        CanvasView *canvas = window.canvas();
+        Editor *editor = window.editor();
+        FakeClipboard clipboard;
+        editor->setClipboard(&clipboard);
+
+        editor->tools().select(ToolId::Text);
+        PointerEvent press;
+        press.imagePos = QPointF(10, 10);
+        editor->toolPress(press);
+        PointerEvent motion;
+        motion.imagePos = QPointF(300, 100);
+        editor->toolMotion(motion);
+        editor->toolRelease(motion);
+
+        QTest::keyClicks(canvas, QStringLiteral("ab"));
+        QTest::keyClick(canvas, Qt::Key_Space);
+        QTest::keyClicks(canvas, QStringLiteral("c"));
+        QTest::keyClick(canvas, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(canvas, Qt::Key_C, Qt::ControlModifier);
+
+        QCOMPARE(clipboard.text(), QStringLiteral("ab c"));
+    }
+
+    void propertiesUnitsRoundTrip()
+    {
+        MainWindow window;
+        PropertiesDialog dialog(window.editor());
+        auto *units = dialog.findChild<QComboBox *>();
+        const auto spins = dialog.findChildren<QSpinBox *>();
+        QVERIFY(units);
+        QCOMPARE(spins.size(), 2);
+
+        spins[0]->setValue(300);
+        spins[1]->setValue(150);
+        units->setCurrentIndex(1);   // inches
+        units->setCurrentIndex(2);   // centimetres
+        units->setCurrentIndex(0);   // back to pixels
+        QCOMPARE(spins[0]->value(), 300);
+        QCOMPARE(spins[1]->value(), 150);
     }
 };
 

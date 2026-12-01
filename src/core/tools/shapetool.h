@@ -8,6 +8,7 @@
 #include <QImage>
 #include <QPainterPath>
 #include <QPointF>
+#include <QRect>
 #include <QRectF>
 #include <QVector>
 
@@ -63,6 +64,7 @@ private:
     QRectF m_r0;
     QPointF m_dragStart;
     QImage m_base;                                  // image before the live shape
+    QRect m_lastDirty;                              // last region painted from m_base
 };
 
 } // namespace lp

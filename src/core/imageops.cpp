@@ -3,15 +3,16 @@
 #include <QPainter>
 #include <QTransform>
 
+#include <algorithm>
 #include <cmath>
 
 namespace lp {
 
 QRgb rgbToPx(Rgb c)
 {
-    const int r = int(std::lround(c.r * 255));
-    const int g = int(std::lround(c.g * 255));
-    const int b = int(std::lround(c.b * 255));
+    const int r = int(std::lround(std::clamp(c.r, 0.0, 1.0) * 255));
+    const int g = int(std::lround(std::clamp(c.g, 0.0, 1.0) * 255));
+    const int b = int(std::lround(std::clamp(c.b, 0.0, 1.0) * 255));
     return 0xFF000000u | (r << 16) | (g << 8) | b;
 }
 

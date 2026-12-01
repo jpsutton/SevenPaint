@@ -70,7 +70,6 @@ private:
     double m_zoom = 1.0;
     QPoint m_mouseImage { -1, -1 };
     int m_wheelAccum = 0;
-    bool m_spacePanning = false;
 
     RulerWidget *m_hRuler = nullptr;
     RulerWidget *m_vRuler = nullptr;

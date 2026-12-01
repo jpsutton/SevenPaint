@@ -265,7 +265,7 @@ void MainWindow::buildFileMenu()
     file->addAction(m_actions->get(ActionId::Open));
     file->addAction(m_actions->get(ActionId::Save));
     QMenu *saveAs = file->addMenu(QStringLiteral("Save as"));
-    const QHash<ActionId, QString> saveFormats {
+    const QList<QPair<ActionId, QString>> saveFormats {
         { ActionId::SaveAsPng, QStringLiteral("png") },
         { ActionId::SaveAsJpeg, QStringLiteral("jpeg") },
         { ActionId::SaveAsBmp24, QStringLiteral("bmp24") },
@@ -275,10 +275,10 @@ void MainWindow::buildFileMenu()
         { ActionId::SaveAsGif, QStringLiteral("gif") },
         { ActionId::SaveAsTiff, QStringLiteral("tiff") },
     };
-    for (auto it = saveFormats.cbegin(); it != saveFormats.cend(); ++it) {
-        saveAs->addAction(m_actions->get(it.key()));
-        const QString format = it.value();
-        connect(m_actions->get(it.key()), &QAction::triggered, this, [this, format] {
+    for (const auto &entry : saveFormats) {
+        saveAs->addAction(m_actions->get(entry.first));
+        const QString format = entry.second;
+        connect(m_actions->get(entry.first), &QAction::triggered, this, [this, format] {
             saveFileAsFormat(format);
         });
     }
@@ -441,6 +441,9 @@ void MainWindow::connectEditor()
 
 void MainWindow::newDocument()
 {
+    if (!confirmDiscard())
+        return;
+    m_editor->toolCancel();
     const QScreen *screen = QGuiApplication::primaryScreen();
     QSize available = screen ? screen->availableGeometry().size() : QSize(1024, 768);
     int width = qMax(320, int(available.width() * 0.8) - 60);
@@ -466,6 +469,7 @@ bool MainWindow::openFile(const QString &path)
 {
     if (!confirmDiscard())
         return false;
+    m_editor->toolCancel();
     QImage image;
     double dpiX = 96, dpiY = 96;
     QString error;
@@ -497,6 +501,7 @@ bool MainWindow::saveFile()
         return false;
     }
     m_editor->document.dirty = false;
+    RecentFiles().add(m_editor->document.filename);
     updateTitle();
     return true;
 }
@@ -541,8 +546,21 @@ bool MainWindow::saveFileAs()
         };
         path += QLatin1Char('.') + extensions.value(format, QStringLiteral("bmp"));
     } else {
-        // An explicit .png/.jpg extension wins over the selected type.
-        format = formatFromPath(path);
+        // An explicit .png/.jpg extension wins over the selected type. For
+        // .bmp keep the bit depth chosen in the filter list.
+        const QString suffix = QFileInfo(path).suffix().toLower();
+        if (suffix == QLatin1String("bmp")) {
+            if (selectedFilter.startsWith(QStringLiteral("256")))
+                format = QStringLiteral("bmp8");
+            else if (selectedFilter.startsWith(QStringLiteral("16")))
+                format = QStringLiteral("bmp4");
+            else if (selectedFilter.startsWith(QStringLiteral("Monochrome")))
+                format = QStringLiteral("bmp1");
+            else
+                format = QStringLiteral("bmp24");
+        } else {
+            format = formatFromPath(path);
+        }
     }
 
     QString error;
@@ -553,6 +571,7 @@ bool MainWindow::saveFileAs()
     }
     m_editor->document.filename = path;
     m_editor->document.dirty = false;
+    RecentFiles().add(path);
     updateTitle();
     return true;
 }
@@ -586,14 +605,19 @@ bool MainWindow::saveFileAsFormat(const QString &format)
         return false;
     if (QFileInfo(path).suffix().isEmpty())
         path += QLatin1Char('.') + extensions.value(format, QStringLiteral("png"));
+    QString actualFormat = format;
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (!suffix.isEmpty() && !(suffix == QLatin1String("bmp") && format.startsWith(QLatin1String("bmp"))))
+        actualFormat = formatFromPath(path);
     QString error;
-    if (!saveImage(m_editor->document.image, path, format,
+    if (!saveImage(m_editor->document.image, path, actualFormat,
                    m_editor->document.dpiX, m_editor->document.dpiY, &error)) {
         QMessageBox::warning(this, QStringLiteral("Save"), error);
         return false;
     }
     m_editor->document.filename = path;
     m_editor->document.dirty = false;
+    RecentFiles().add(path);
     updateTitle();
     return true;
 }
@@ -759,6 +783,8 @@ void MainWindow::scanImage()
                                  QStringLiteral("No scanner is available."));
         return;
     }
+    if (!confirmDiscard())
+        return;
     auto *watcher = new QFutureWatcher<QImage>(this);
     connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher] {
         const QImage image = watcher->result();
@@ -768,6 +794,9 @@ void MainWindow::scanImage()
                                  QStringLiteral("Scanning failed."));
             return;
         }
+        m_editor->toolCancel();
+        m_editor->undoClear();
+        m_editor->selection = Selection();
         m_editor->setImage(image);
         m_canvas->updateView();
     });

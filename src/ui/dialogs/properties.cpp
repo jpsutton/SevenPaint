@@ -66,10 +66,26 @@ PropertiesDialog::PropertiesDialog(Editor *editor, QWidget *parent)
     connect(defaultButton, &QPushButton::clicked, this, &PropertiesDialog::setDefaultSize);
     connect(monoButton, &QPushButton::clicked, this, &PropertiesDialog::toMonochrome);
     connect(m_units, &QComboBox::currentIndexChanged, this, &PropertiesDialog::unitChanged);
+    connect(m_width, &QSpinBox::valueChanged, this, [this](int value) {
+        if (m_updating)
+            return;
+        const double dpi = m_editor->document.dpiX > 0 ? m_editor->document.dpiX : 96.0;
+        const double f = m_unit == 1 ? dpi : m_unit == 2 ? dpi / 2.54 : 1.0;
+        m_pixelWidth = qMax(1, int(std::lround(value * f)));
+    });
+    connect(m_height, &QSpinBox::valueChanged, this, [this](int value) {
+        if (m_updating)
+            return;
+        const double dpi = m_editor->document.dpiY > 0 ? m_editor->document.dpiY : 96.0;
+        const double f = m_unit == 1 ? dpi : m_unit == 2 ? dpi / 2.54 : 1.0;
+        m_pixelHeight = qMax(1, int(std::lround(value * f)));
+    });
 
     m_updating = true;
-    m_width->setValue(m_editor->document.width());
-    m_height->setValue(m_editor->document.height());
+    m_pixelWidth = m_editor->document.width();
+    m_pixelHeight = m_editor->document.height();
+    m_width->setValue(m_pixelWidth);
+    m_height->setValue(m_pixelHeight);
     m_updating = false;
     refreshInfo();
 }
@@ -96,27 +112,31 @@ void PropertiesDialog::unitChanged()
 {
     if (m_updating)
         return;
-    const int unit = m_units->currentData().toInt();
+    const int newUnit = m_units->currentData().toInt();
     const double dpi = m_editor->document.dpiX > 0 ? m_editor->document.dpiX : 96.0;
-    const int pixelsW = m_width->value();
-    const int pixelsH = m_height->value();
+    auto factor = [dpi](int unit) {
+        return unit == 1 ? dpi : unit == 2 ? dpi / 2.54 : 1.0;
+    };
+
+    // The pixel size is updated as the user edits the spin boxes, so unit
+    // switches never round-trip through a rounded display value.
+    m_unit = newUnit;
+
+    const double f = factor(m_unit);
     m_updating = true;
-    if (unit == 0) {
+    if (m_unit == 0) {
         m_width->setRange(1, MaxImageDim);
         m_height->setRange(1, MaxImageDim);
-        m_width->setValue(pixelsW);
-        m_height->setValue(pixelsH);
         m_width->setSuffix(QString());
         m_height->setSuffix(QString());
     } else {
-        const double factor = unit == 1 ? dpi : dpi / 2.54;
-        m_width->setRange(1, int(MaxImageDim / factor));
-        m_height->setRange(1, int(MaxImageDim / factor));
-        m_width->setValue(int(std::lround(pixelsW / factor)));
-        m_height->setValue(int(std::lround(pixelsH / factor)));
-        m_width->setSuffix(unit == 1 ? QStringLiteral(" in") : QStringLiteral(" cm"));
-        m_height->setSuffix(unit == 1 ? QStringLiteral(" in") : QStringLiteral(" cm"));
+        m_width->setRange(1, int(MaxImageDim / f));
+        m_height->setRange(1, int(MaxImageDim / f));
+        m_width->setSuffix(m_unit == 1 ? QStringLiteral(" in") : QStringLiteral(" cm"));
+        m_height->setSuffix(m_unit == 1 ? QStringLiteral(" in") : QStringLiteral(" cm"));
     }
+    m_width->setValue(int(std::lround(m_pixelWidth / f)));
+    m_height->setValue(int(std::lround(m_pixelHeight / f)));
     m_updating = false;
 }
 

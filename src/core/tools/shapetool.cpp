@@ -207,18 +207,29 @@ void ShapeTool::render()
     {
         QPainter restore(&image);
         restore.setCompositionMode(QPainter::CompositionMode_Source);
-        restore.drawImage(0, 0, m_base);
+        if (m_lastDirty.isNull()) {
+            restore.drawImage(0, 0, m_base);
+        } else {
+            restore.drawImage(m_lastDirty, m_base, m_lastDirty);
+        }
     }
 
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing, m_editor->state.antialias);
 
     const QPainterPath path = imagePath();
+    const int size = shapeSize();
+    const QRect dirty = path.boundingRect()
+                            .adjusted(-size - 8, -size - 8, size + 8, size + 8)
+                            .toAlignedRect()
+                            .united(m_lastDirty)
+                            .intersected(image.rect());
+    m_lastDirty = dirty;
+
     const bool open = m_kind == ShapeKind::Line || m_kind == ShapeKind::Curve
         || (m_kind == ShapeKind::Polygon && !m_closedPoly);
     const Rgb outlineColor = m_swap ? m_editor->state.color2 : m_editor->state.color1;
     const Rgb fillColor = m_swap ? m_editor->state.color1 : m_editor->state.color2;
-    const int size = shapeSize();
 
     if (!open && m_editor->state.fill != MediaKind::None) {
         if (m_editor->state.fill == MediaKind::Solid)
@@ -256,6 +267,7 @@ void ShapeTool::commit()
     m_editor->notifyStatus();
     m_editor->requestRedraw();
     m_base = QImage();
+    m_lastDirty = QRect();
 }
 
 void ShapeTool::cancelShape()
@@ -270,6 +282,7 @@ void ShapeTool::cancelShape()
     m_handle = -1;
     m_down = false;
     m_base = QImage();
+    m_lastDirty = QRect();
     m_editor->requestRedraw();
 }
 

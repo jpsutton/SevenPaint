@@ -1,5 +1,7 @@
 #include "quantize.h"
 
+#include "imageops.h"
+
 #include <QHash>
 
 #include <algorithm>
@@ -7,6 +9,17 @@
 #include <cstring>
 
 namespace lp {
+
+namespace {
+
+// Palette entries are opaque RGB. Un-premultiply first, matching the legacy
+// px_to_rgb() used by the 24-bit BMP path (alpha 0 becomes white).
+QRgb opaqueRgb(QRgb pixel)
+{
+    return rgbToPx(pxToRgb(pixel));
+}
+
+} // namespace
 
 namespace {
 
@@ -63,7 +76,7 @@ int quantizeImage(const QImage &image, int maxColors,
     for (int y = 0; y < h && fits; ++y) {
         const auto *line = reinterpret_cast<const QRgb *>(src.constScanLine(y));
         for (int x = 0; x < w; ++x) {
-            const QRgb v = line[x] | 0xFF000000u;
+            const QRgb v = opaqueRgb(line[x]);
             if (!exact.contains(v)) {
                 if (n == maxColors) {
                     fits = false;
@@ -81,7 +94,7 @@ int quantizeImage(const QImage &image, int maxColors,
         for (int y = 0; y < h; ++y) {
             const auto *line = reinterpret_cast<const QRgb *>(src.constScanLine(y));
             for (int x = 0; x < w; ++x)
-                indices[y * w + x] = std::uint8_t(exact.value(line[x] | 0xFF000000u));
+                indices[y * w + x] = std::uint8_t(exact.value(opaqueRgb(line[x])));
         }
         return std::max(n, 2);
     }
@@ -90,7 +103,7 @@ int quantizeImage(const QImage &image, int maxColors,
     for (int y = 0; y < h; ++y) {
         const auto *line = reinterpret_cast<const QRgb *>(src.constScanLine(y));
         for (int x = 0; x < w; ++x) {
-            const QRgb v = line[x];
+            const QRgb v = opaqueRgb(line[x]);
             q.hist[(((v >> 19) & 31) << 10) | (((v >> 11) & 31) << 5) | ((v >> 3) & 31)]++;
         }
     }
@@ -162,7 +175,7 @@ int quantizeImage(const QImage &image, int maxColors,
     for (int y = 0; y < h; ++y) {
         const auto *line = reinterpret_cast<const QRgb *>(src.constScanLine(y));
         for (int x = 0; x < w; ++x) {
-            const QRgb v = line[x];
+            const QRgb v = opaqueRgb(line[x]);
             const int key = (((v >> 19) & 31) << 10) | (((v >> 11) & 31) << 5) | ((v >> 3) & 31);
             if (lut[key] < 0) {
                 const int r = qRed(v), g = qGreen(v), b = qBlue(v);

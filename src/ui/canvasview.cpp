@@ -387,7 +387,10 @@ void CanvasView::mouseDoubleClickEvent(QMouseEvent *event)
     if (!m_editor)
         return;
     updateMouse(event->position().toPoint());
-    // GTK delivered press, press, 2BUTTON. Replay both presses here.
+    // GTK delivered press, press, 2BUTTON. Replay both presses here and keep
+    // the drag state so the release that follows reaches the tool.
+    m_toolDragging = true;
+    m_toolButton = pointerEvent(event, 1).button;
     m_editor->toolPress(pointerEvent(event, 1));
     m_editor->toolPress(pointerEvent(event, 2));
 }
@@ -469,11 +472,6 @@ void CanvasView::keyPressEvent(QKeyEvent *event)
         return;
     }
     syncViewInfo();
-    if (event->key() == Qt::Key_Space) {
-        m_spacePanning = true;
-        setCursor(Qt::OpenHandCursor);
-        return;
-    }
     if (m_editor->toolKey(keyEvent(event)))
         return;
     QAbstractScrollArea::keyPressEvent(event);

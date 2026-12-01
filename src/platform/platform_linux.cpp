@@ -1,6 +1,7 @@
 #include "platform.h"
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusVariant>
 #include <QFileInfo>
@@ -89,7 +90,9 @@ public:
 
     bool canSetWallpaper() const override
     {
-        return !QStandardPaths::findExecutable(QStringLiteral("gsettings")).isEmpty();
+        QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+        const bool portal = bus && bus->isServiceRegistered(QStringLiteral("org.freedesktop.portal.Desktop"));
+        return portal || !QStandardPaths::findExecutable(QStringLiteral("gsettings")).isEmpty();
     }
 
     bool sendEmail(const QString &path) override

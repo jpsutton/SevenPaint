@@ -30,6 +30,9 @@ private:
     QLabel *m_lastSaved = nullptr;
     QLabel *m_diskSize = nullptr;
     QLabel *m_resolution = nullptr;
+    int m_unit = 0;          // 0 px, 1 in, 2 cm
+    int m_pixelWidth = 1;
+    int m_pixelHeight = 1;
     bool m_updating = false;
 };
 
