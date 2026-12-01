@@ -839,11 +839,11 @@ void MainWindow::toggleThumbnail()
 {
     if (m_thumbnail) {
         m_thumbnail->close();
-        m_thumbnail->deleteLater();
-        m_thumbnail = nullptr;
         return;
     }
     m_thumbnail = new ThumbnailWindow(m_editor.get(), m_canvas, this);
+    m_thumbnail->setAttribute(Qt::WA_DeleteOnClose);
+    connect(m_thumbnail, &QObject::destroyed, this, [this] { m_thumbnail = nullptr; });
     m_thumbnail->show();
 }
 

@@ -121,6 +121,7 @@ void CanvasView::setZoom(double zoom, QPointF anchorWidget)
 
     viewport()->update();
     updateRulers();
+    syncViewInfo();
     emit zoomChanged(m_zoom);
     emit viewChanged();
 }
@@ -196,6 +197,8 @@ void CanvasView::centerOnImagePoint(const QPointF &imagePos)
     verticalScrollBar()->setValue(verticalScrollBar()->value()
                                   + int(widget.y() - viewport()->height() / 2.0));
     viewport()->update();
+    syncViewInfo();
+    emit viewChanged();
 }
 
 void CanvasView::resizeEvent(QResizeEvent *event)
