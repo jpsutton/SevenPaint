@@ -35,6 +35,7 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
@@ -59,6 +60,7 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle(QStringLiteral("Untitled - Paint"));
     resize(1000, 700);
     setAcceptDrops(true);
+    qApp->installEventFilter(this);
 
     loadSettings(*m_editor);
 
@@ -606,6 +608,18 @@ bool MainWindow::confirmDiscard()
     if (answer == QMessageBox::Save)
         return saveFile();
     return true;
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    // While a line edit has focus, let it keep every key: no ribbon shortcut
+    // should steal typing or editing keys from the font/size fields.
+    if (event->type() == QEvent::ShortcutOverride
+        && qobject_cast<QLineEdit *>(QApplication::focusWidget())) {
+        event->accept();
+        return true;
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
