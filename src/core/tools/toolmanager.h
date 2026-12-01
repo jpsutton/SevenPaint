@@ -41,6 +41,7 @@ public:
     void sizeStep(int direction);
     void setSize(int px);
     bool hasSize() const;
+    void settingsChanged();
 
 private:
     void ensureTools();

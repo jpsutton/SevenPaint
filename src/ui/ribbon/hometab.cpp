@@ -243,6 +243,7 @@ QMenu *HomeTab::shapeMenu()
         connect(action, &QAction::triggered, this, [this, kind] {
             m_editor->state.shapeKind = kind;
             m_editor->tools().select(ToolId::Shape);
+            m_editor->tools().settingsChanged();
             m_editor->notifyUiState();
         });
     }
@@ -260,6 +261,7 @@ QMenu *HomeTab::mediaMenu(bool fill)
                 m_editor->state.fill = kind;
             else
                 m_editor->state.outline = kind;
+            m_editor->tools().settingsChanged();
             m_editor->notifyUiState();
         });
     }

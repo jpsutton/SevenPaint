@@ -1,6 +1,7 @@
 if(WIN32)
     set(LINPAINT_PLATFORM_SOURCES platform_win.cpp)
 elseif(APPLE)
+    enable_language(OBJCXX)
     set(LINPAINT_PLATFORM_SOURCES platform_mac.mm)
 else()
     set(LINPAINT_PLATFORM_SOURCES platform_linux.cpp)

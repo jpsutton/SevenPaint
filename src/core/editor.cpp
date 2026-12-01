@@ -288,6 +288,7 @@ void Editor::setColor(int which, Rgb color)
         state.color2 = color;
     else
         state.color1 = color;
+    m_tools->settingsChanged();
     emit uiStateChanged();
 }
 

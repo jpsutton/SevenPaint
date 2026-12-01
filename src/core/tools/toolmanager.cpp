@@ -233,6 +233,13 @@ void ToolManager::setSize(int px)
     m_editor.requestRedraw();
 }
 
+void ToolManager::settingsChanged()
+{
+    if (auto *shape = dynamic_cast<ShapeTool *>(currentTool()))
+        shape->refresh();
+    m_editor.requestRedraw();
+}
+
 bool ToolManager::hasSize() const
 {
     return sizeCount() > 0;
