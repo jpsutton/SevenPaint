@@ -27,6 +27,7 @@ private:
                             bool big, RibbonGroup *group);
     QToolButton *colorButton(int which, RibbonGroup *group);
     void addPalette(RibbonGroup *group);
+    Rgb paletteColor(int index) const;
     QMenu *brushMenu();
     QMenu *shapeMenu();
     QMenu *mediaMenu(bool fill);

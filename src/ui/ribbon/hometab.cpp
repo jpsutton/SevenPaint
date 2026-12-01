@@ -194,31 +194,30 @@ void HomeTab::addPalette(RibbonGroup *group)
 {
     auto *grid = new QGridLayout;
     grid->setSpacing(1);
-    const auto defaults = defaultPalette();
     for (int i = 0; i < 30; ++i) {
-        Rgb color;
-        if (i < 20) {
-            color = defaults[size_t(i)];
-        } else {
-            const int custom = i - 20;
-            color = custom < m_editor->state.customCount ? m_editor->state.custom[custom]
-                                                         : Rgb(1, 1, 1);
-        }
         auto *button = new QToolButton(group);
         button->setFixedSize(18, 18);
         button->setAutoRaise(true);
-        button->setStyleSheet(colorStyle(color.toQColor()));
         button->setContextMenuPolicy(Qt::CustomContextMenu);
-        connect(button, &QToolButton::clicked, this, [this, color] {
-            m_editor->setColor(m_editor->state.activeColor, color);
+        connect(button, &QToolButton::clicked, this, [this, i] {
+            m_editor->setColor(m_editor->state.activeColor, paletteColor(i));
         });
-        connect(button, &QToolButton::customContextMenuRequested, this, [this, color](const QPoint &) {
-            m_editor->setColor(2, color);
+        connect(button, &QToolButton::customContextMenuRequested, this, [this, i](const QPoint &) {
+            m_editor->setColor(2, paletteColor(i));
         });
         grid->addWidget(button, i / 10, i % 10);
         m_paletteButtons.append(button);
     }
     group->addLayout(grid);
+}
+
+Rgb HomeTab::paletteColor(int index) const
+{
+    if (index < 20)
+        return defaultPalette()[size_t(index)];
+    const int custom = index - 20;
+    return custom < m_editor->state.customCount ? m_editor->state.custom[custom]
+                                                : Rgb(1, 1, 1);
 }
 
 QMenu *HomeTab::brushMenu()
@@ -333,6 +332,8 @@ void HomeTab::sync()
         m_color1->setStyleSheet(colorStyle(m_editor->state.color1.toQColor()));
     if (m_color2)
         m_color2->setStyleSheet(colorStyle(m_editor->state.color2.toQColor()));
+    for (int i = 0; i < m_paletteButtons.size(); ++i)
+        m_paletteButtons[i]->setStyleSheet(colorStyle(paletteColor(i).toQColor()));
 }
 
 } // namespace lp
