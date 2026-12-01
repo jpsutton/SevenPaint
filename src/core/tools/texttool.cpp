@@ -290,6 +290,26 @@ bool TextTool::key(const KeyEvent &e)
         if (m_editor->clipboard())
             insertText(m_editor->clipboard()->text());
         return true;
+    case Key::B:
+    case Key::I:
+    case Key::U:
+        if (!ctrl) {
+            if (!e.text.isEmpty()) {
+                insertText(e.text);
+                return true;
+            }
+            return false;
+        }
+        if (e.key == Key::B)
+            m_editor->state.bold = !m_editor->state.bold;
+        else if (e.key == Key::I)
+            m_editor->state.italic = !m_editor->state.italic;
+        else
+            m_editor->state.underline = !m_editor->state.underline;
+        m_editor->notifyUiState();
+        fit();
+        redraw();
+        return true;
     default:
         if (!ctrl && !alt && !e.text.isEmpty()) {
             insertText(e.text);

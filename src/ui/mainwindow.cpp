@@ -368,6 +368,15 @@ void MainWindow::buildRibbon()
             m_ribbon->setCurrentTabWidget(textTab);
     });
 
+    connect(m_editor.get(), &Editor::textEditingChanged, this, [this](bool active) {
+        // While the text tool is editing, these keys belong to the tool.
+        for (ActionId id : { ActionId::SelectAll, ActionId::Copy, ActionId::Cut,
+                             ActionId::Paste, ActionId::DeleteSelection }) {
+            if (QAction *action = m_actions->get(id))
+                action->setEnabled(!active);
+        }
+    });
+
     m_ribbon->setCurrentTab(0);
 }
 
