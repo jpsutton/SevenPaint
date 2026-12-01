@@ -1,8 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Paint
-Comment=Create and edit drawings (Windows 7 Paint for Linux)
+Comment=Create and edit drawings with brushes, shapes and text
 Exec=linpaint %f
 Icon=io.github.jpsutton.Linpaint
+Terminal=false
+StartupNotify=true
 Categories=Graphics;2DGraphics;RasterGraphics;Qt;
+Keywords=drawing;image;editor;
 MimeType=image/png;image/jpeg;image/bmp;image/gif;image/tiff;image/x-icon;

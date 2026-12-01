@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, qt6-port]
+    branches: [main, staging, qt6-port]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -15,24 +15,28 @@ env:
 
 jobs:
   build:
-    name: Build (${{ matrix.os }})
+    name: Build (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
+          - label: Linux-x86_64
+            os: ubuntu-24.04
             arch: linux_gcc_64
             exe: ./build/linpaint
             python: python3
-          - os: ubuntu-24.04-arm
+          - label: Linux-arm64
+            os: ubuntu-24.04-arm
             arch: linux_arm64
             exe: ./build/linpaint
             python: python3
-          - os: windows-latest
+          - label: Windows-x64
+            os: windows-latest
             arch: win64_msvc2022_64
             exe: build/linpaint.exe
             python: python
-          - os: macos-latest
+          - label: macOS
+            os: macos-latest
             arch: clang_64
             exe: build/linpaint.app/Contents/MacOS/linpaint
             python: python3
@@ -47,6 +51,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config \
             libgl1-mesa-dev libxkbcommon-dev xvfb xauth
+
+      - name: Set up MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -68,17 +76,20 @@ jobs:
 
       - name: Convert smoke test
         shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: |
           "${{ matrix.exe }}" --convert tests/fixtures/photo.png out.bmp bmp24
           test "$(head -c2 out.bmp)" = BM
 
       - name: Golden hash manifest
-        run: ${{ matrix.python }} tests/hash_goldens.py > golden-${{ runner.os }}.txt
+        shell: bash
+        run: ${{ matrix.python }} tests/hash_goldens.py > "golden-${{ matrix.label }}.txt"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: golden-${{ runner.os }}
-          path: golden-${{ runner.os }}.txt
+          name: golden-${{ matrix.label }}
+          path: golden-${{ matrix.label }}.txt
 
   consistency:
     name: Cross-OS golden consistency
@@ -92,8 +103,9 @@ jobs:
       - name: Compare golden hashes
         run: |
           ls -l golden-*.txt
-          diff -u golden-Linux.txt golden-Windows.txt
-          diff -u golden-Linux.txt golden-macOS.txt
+          for f in golden-Linux-arm64.txt golden-Windows-x64.txt golden-macOS.txt; do
+            diff -u golden-Linux-x86_64.txt "$f"
+          done
 
   package-linux:
     name: Package Linux
@@ -109,24 +121,32 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build libgl1-mesa-dev libfuse2
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build libgl1-mesa-dev libfuse2
       - name: Build and install
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/AppDir/usr"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/AppDir/usr"
           cmake --build build --parallel
           cmake --install build
       - name: AppImage
+        # Optional: an AppImage needs FUSE or extraction to run. A failure
+        # here must not stop the tarball below.
+        continue-on-error: true
         run: |
           curl -fL -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          curl -fL -o linuxdeploy-plugin-qt.AppImage https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-          chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt.AppImage
+          curl -fL -o linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt
+          export PATH="$PWD:$PATH"
+          export APPIMAGE_EXTRACT_AND_RUN=1
           VERSION="${{ github.ref_name }}" ./linuxdeploy.AppImage --appdir AppDir \
             --desktop-file AppDir/usr/share/applications/io.github.jpsutton.Linpaint.desktop \
             --icon-file AppDir/usr/share/icons/hicolor/scalable/apps/io.github.jpsutton.Linpaint.svg \
             --plugin qt --output appimage
       - name: Tarball
         run: |
-          name="linpaint-${GITHUB_REF_NAME}-linux-x86_64"
+          ref="${GITHUB_REF_NAME//\//-}"
+          name="linpaint-${ref}-linux-x86_64"
           mkdir "$name"
           cp -r AppDir/usr/bin AppDir/usr/share "$name/"
           tar -czf "$name.tar.gz" "$name"
@@ -136,6 +156,7 @@ jobs:
           path: |
             *.AppImage
             *.tar.gz
+          if-no-files-found: error
 
   package-windows:
     name: Package Windows
@@ -143,6 +164,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
       - uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
@@ -156,7 +179,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/linpaint.exe dist/
-          windeployqt --release --no-translations dist/linpaint.exe
+          windeployqt --release --no-translations --no-opengl-sw dist/linpaint.exe
       - name: Zip
         run: Compress-Archive -Path dist/* -DestinationPath linpaint-windows-x64.zip
       - uses: actions/upload-artifact@v7
@@ -182,7 +205,11 @@ jobs:
       - name: DMG
         run: |
           macdeployqt build/linpaint.app -dmg -always-overwrite
-          mv build/linpaint.dmg linpaint-macos.dmg
+          if [ -f build/linpaint.dmg ]; then
+            mv build/linpaint.dmg linpaint-macos.dmg
+          else
+            mv linpaint.dmg linpaint-macos.dmg
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: macos-package
