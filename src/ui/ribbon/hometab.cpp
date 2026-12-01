@@ -5,6 +5,7 @@
 #include "core/editor.h"
 #include "core/palette.h"
 #include "core/shapes/shapetable.h"
+#include "core/shapes/shapepath.h"
 #include "core/tools/toolmanager.h"
 #include "dialogs/editcolors.h"
 #include "icons.h"
@@ -13,8 +14,10 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QPainter>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 
 namespace lp {
 
@@ -237,16 +240,40 @@ QMenu *HomeTab::brushMenu()
 QMenu *HomeTab::shapeMenu()
 {
     auto *menu = new QMenu(this);
+    auto *widget = new QWidget(menu);
+    auto *grid = new QGridLayout(widget);
+    grid->setContentsMargins(2, 2, 2, 2);
+    grid->setSpacing(1);
     for (int i = 0; i < shapeCount; ++i) {
         const auto kind = ShapeKind(i);
-        QAction *action = menu->addAction(QString::fromLatin1(shapeName(kind)));
-        connect(action, &QAction::triggered, this, [this, kind] {
+        QPixmap pixmap(28, 28);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QPainterPath path = mappedPath(unitShapePath(kind), QPointF(4, 4), QPointF(24, 24));
+        painter.setPen(QPen(QColor(0x30, 0x50, 0x80), 1));
+        painter.setBrush(QColor(0x9E, 0xC4, 0xEA));
+        painter.drawPath(path);
+        painter.end();
+
+        auto *button = new QToolButton(widget);
+        button->setIcon(QIcon(pixmap));
+        button->setIconSize(QSize(28, 28));
+        button->setFixedSize(30, 30);
+        button->setToolTip(QString::fromLatin1(shapeName(kind)));
+        button->setAutoRaise(true);
+        connect(button, &QToolButton::clicked, this, [this, kind, menu] {
             m_editor->state.shapeKind = kind;
             m_editor->tools().select(ToolId::Shape);
             m_editor->tools().settingsChanged();
             m_editor->notifyUiState();
+            menu->close();
         });
+        grid->addWidget(button, i / 8, i % 8);
     }
+    auto *action = new QWidgetAction(menu);
+    action->setDefaultWidget(widget);
+    menu->addAction(action);
     return menu;
 }
 
