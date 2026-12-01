@@ -224,16 +224,29 @@ void HomeTab::addPalette(RibbonGroup *group)
 QMenu *HomeTab::brushMenu()
 {
     auto *menu = new QMenu(this);
+    auto *widget = new QWidget(menu);
+    auto *grid = new QGridLayout(widget);
+    grid->setContentsMargins(2, 2, 2, 2);
+    grid->setSpacing(1);
     for (int i = 0; i < brushCount; ++i) {
         const auto kind = BrushKind(i);
-        QAction *action = menu->addAction(QString::fromLatin1(brushName(kind)));
-        action->setIcon(QIcon(QPixmap::fromImage(brushPreview(kind, 32, 16))));
-        connect(action, &QAction::triggered, this, [this, kind] {
+        auto *button = new QToolButton(widget);
+        button->setIcon(QIcon(QPixmap::fromImage(brushPreview(kind, 40, 18))));
+        button->setIconSize(QSize(40, 18));
+        button->setFixedSize(44, 24);
+        button->setToolTip(QString::fromLatin1(brushName(kind)));
+        button->setAutoRaise(true);
+        connect(button, &QToolButton::clicked, this, [this, kind, menu] {
             m_editor->state.brushKind = kind;
             m_editor->tools().select(ToolId::Brush);
             m_editor->notifyUiState();
+            menu->close();
         });
+        grid->addWidget(button, i / 4, i % 4);
     }
+    auto *action = new QWidgetAction(menu);
+    action->setDefaultWidget(widget);
+    menu->addAction(action);
     return menu;
 }
 
