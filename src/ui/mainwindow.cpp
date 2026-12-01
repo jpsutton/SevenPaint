@@ -42,6 +42,7 @@
 #include <QMimeData>
 #include <QScreen>
 #include <QSlider>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QToolBar>
 #include <QToolButton>
@@ -499,13 +500,49 @@ bool MainWindow::saveFile()
 
 bool MainWindow::saveFileAs()
 {
-    const QString path = QFileDialog::getSaveFileName(
-        this, QStringLiteral("Save as"), QString(),
-        QStringLiteral("PNG (*.png);;JPEG (*.jpg *.jpeg);;24-bit Bitmap (*.bmp);;GIF (*.gif);;TIFF (*.tif *.tiff)"));
+    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    QString selectedFilter;
+    QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Save as"), pictures,
+        QStringLiteral("PNG (*.png);;JPEG (*.jpg *.jpeg);;24-bit Bitmap (*.bmp);;"
+                       "256 Colour Bitmap (*.bmp);;16 Colour Bitmap (*.bmp);;"
+                       "Monochrome Bitmap (*.bmp);;GIF (*.gif);;TIFF (*.tif *.tiff)"),
+        &selectedFilter);
     if (path.isEmpty())
         return false;
+
+    QString format;
+    if (QFileInfo(path).suffix().isEmpty()) {
+        if (selectedFilter.startsWith(QStringLiteral("PNG")))
+            format = QStringLiteral("png");
+        else if (selectedFilter.startsWith(QStringLiteral("JPEG")))
+            format = QStringLiteral("jpeg");
+        else if (selectedFilter.startsWith(QStringLiteral("256")))
+            format = QStringLiteral("bmp8");
+        else if (selectedFilter.startsWith(QStringLiteral("16")))
+            format = QStringLiteral("bmp4");
+        else if (selectedFilter.startsWith(QStringLiteral("Monochrome")))
+            format = QStringLiteral("bmp1");
+        else if (selectedFilter.startsWith(QStringLiteral("GIF")))
+            format = QStringLiteral("gif");
+        else if (selectedFilter.startsWith(QStringLiteral("TIFF")))
+            format = QStringLiteral("tiff");
+        else
+            format = QStringLiteral("bmp24");
+        const QHash<QString, QString> extensions {
+            { QStringLiteral("png"), QStringLiteral("png") },
+            { QStringLiteral("jpeg"), QStringLiteral("jpg") },
+            { QStringLiteral("gif"), QStringLiteral("gif") },
+            { QStringLiteral("tiff"), QStringLiteral("tif") },
+        };
+        path += QLatin1Char('.') + extensions.value(format, QStringLiteral("bmp"));
+    } else {
+        // An explicit .png/.jpg extension wins over the selected type.
+        format = formatFromPath(path);
+    }
+
     QString error;
-    if (!saveImage(m_editor->document.image, path, formatFromPath(path),
+    if (!saveImage(m_editor->document.image, path, format,
                    m_editor->document.dpiX, m_editor->document.dpiY, &error)) {
         QMessageBox::warning(this, QStringLiteral("Save"), error);
         return false;
