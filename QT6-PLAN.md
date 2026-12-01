@@ -412,7 +412,15 @@ W0 ──┬─ A1 A2 A3 A4 A5 A6 A7 A8 A9 A10   (Wave 1, 10 parallel)
 
 ## 12. Changelog of contract changes
 
-_(Agents append additive header changes here: date, agent, header, change.)_
+- 2026-12-01, orchestrator: repository workflow is local-only. There is no `staging` branch and no remote; work happens on `qt6-port` (branched from `main`) with agent branches merged locally. The final PR step does not apply.
+- 2026-12-01, orchestrator: the fork uses the application id `io.github.jpsutton.Linpaint` instead of `org.linpaint.Paint` (D12 overridden by the user). The binary and display name stay `linpaint` / `Paint`.
+- 2026-12-01, A1: `undo.h` adds `QImage takePending()`; `imageops.h` adds `cropImage`, `resizeCanvasImage`, `monochromeImage`.
+- 2026-12-01, A3: `shapetable.h` exposes the ordered shape template table and name lookup; `shapepath.h` adds the unit/mapped path helpers with device-space rounding for the rounded rectangle.
+- 2026-12-01, A5: `tool.h` adds the shared `toolpixels::plotSquare` and `toolpixels::plotLine` helpers.
+- 2026-12-01, A7: `settings.h` adds `readSettings`/`writeSettings` and text-style fields; `toolstate.h` adds `bmpWidth` and `bmpHeight`.
+- 2026-12-01, A8: `icons.h` adds `iconNames()` and `iconCacheKey()`; `cursors.h` adds `cursorHotspot()` and `cursorPixmap()`; `theme.h` adds `loadBundledFonts()`, `uiFontFamily()`, `textFontFamily()` and `themeStyleSheet()`.
+- 2026-12-01, integration: palette entries that the legacy writer left uninitialised are zeroed deliberately, so BMP/GIF output differs from the legacy bytes only in unused palette slots. Decoded pixels are identical.
+- 2026-12-01, integration: text rendering is tolerance-only against the legacy goldens and excluded from the exact cross-OS golden hash, because font rasterisers differ per OS. Shapes and brushes remain exact against `golden/qt`.
 
 ## 13. Effort
 
