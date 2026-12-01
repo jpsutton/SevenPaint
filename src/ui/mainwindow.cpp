@@ -16,6 +16,7 @@
 #include "dialogs/resizeskew.h"
 #include "fullscreen.h"
 #include "platform/platform.h"
+#include "print.h"
 #include "ribbon/hometab.h"
 #include "ribbon/ribbon.h"
 #include "ribbon/texttab.h"
@@ -148,6 +149,9 @@ void MainWindow::buildActions()
     });
     connect(m_actions->get(A::Save), &QAction::triggered, this, &MainWindow::saveFile);
     connect(m_actions->get(A::SaveAs), &QAction::triggered, this, &MainWindow::saveFileAs);
+    connect(m_actions->get(A::Print), &QAction::triggered, this, [this] { printImage(m_editor.get(), this, false); });
+    connect(m_actions->get(A::PrintPreview), &QAction::triggered, this, [this] { printImage(m_editor.get(), this, true); });
+    connect(m_actions->get(A::PageSetup), &QAction::triggered, this, [this] { pageSetup(m_editor.get(), this); });
     connect(m_actions->get(A::Exit), &QAction::triggered, this, &MainWindow::close);
     connect(m_actions->get(A::Undo), &QAction::triggered, m_editor.get(), &Editor::undo);
     connect(m_actions->get(A::Redo), &QAction::triggered, m_editor.get(), &Editor::redo);
