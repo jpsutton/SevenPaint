@@ -99,8 +99,9 @@ QImage stretchSkewImage(const QImage &src, int newW, int newH,
 {
     const int w = src.width();
     const int h = src.height();
-    const double th = std::tan(skewXDeg * M_PI / 180.0);
-    const double tv = std::tan(skewYDeg * M_PI / 180.0);
+    constexpr double pi = 3.14159265358979323846;
+    const double th = std::tan(skewXDeg * pi / 180.0);
+    const double tv = std::tan(skewYDeg * pi / 180.0);
     int ow = newW + int(std::ceil(std::fabs(th) * newH));
     int oh = newH + int(std::ceil(std::fabs(tv) * newW));
     if (ow < 1)
