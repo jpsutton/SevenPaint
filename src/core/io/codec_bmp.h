@@ -6,6 +6,7 @@
 
 namespace lp {
 
-bool saveBmp(const QImage &image, const QString &path, int bits, QString *error);
+bool saveBmp(const QImage &image, const QString &path, int bits,
+             double dpiX, double dpiY, QString *error);
 
 } // namespace lp

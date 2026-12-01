@@ -6,6 +6,8 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QPainter>
+
+#include <cmath>
 #include <QImageWriter>
 
 namespace lp {
@@ -50,32 +52,37 @@ bool loadImage(const QString &path, QImage *image, double *dpiX, double *dpiY,
     p.drawImage(0, 0, loaded);
     p.end();
     *image = flattened;
+    const int dmX = loaded.dotsPerMeterX();
+    const int dmY = loaded.dotsPerMeterY();
     if (dpiX)
-        *dpiX = reader.transformation() >= 0 ? 96 : 96;
+        *dpiX = dmX > 0 ? dmX * 0.0254 : 96.0;
     if (dpiY)
-        *dpiY = 96;
+        *dpiY = dmY > 0 ? dmY * 0.0254 : 96.0;
     return true;
 }
 
 bool saveImage(const QImage &image, const QString &path, const QString &format,
-               double, double, QString *error)
+               double dpiX, double dpiY, QString *error)
 {
     if (format == "bmp24")
-        return saveBmp(image, path, 24, error);
+        return saveBmp(image, path, 24, dpiX, dpiY, error);
     if (format == "bmp8")
-        return saveBmp(image, path, 8, error);
+        return saveBmp(image, path, 8, dpiX, dpiY, error);
     if (format == "bmp4")
-        return saveBmp(image, path, 4, error);
+        return saveBmp(image, path, 4, dpiX, dpiY, error);
     if (format == "bmp1")
-        return saveBmp(image, path, 1, error);
+        return saveBmp(image, path, 1, dpiX, dpiY, error);
     if (format == "gif")
         return saveGif(image, path, error);
 
+    QImage out = image;
+    out.setDotsPerMeterX(int(std::lround(dpiX / 0.0254)));
+    out.setDotsPerMeterY(int(std::lround(dpiY / 0.0254)));
     const QByteArray fmt = format == "jpeg" ? QByteArrayLiteral("jpeg") : format.toLatin1();
     QImageWriter writer(path, fmt);
     if (format == "jpeg")
         writer.setQuality(95);
-    if (!writer.write(image)) {
+    if (!writer.write(out)) {
         if (error)
             *error = writer.errorString();
         return false;
