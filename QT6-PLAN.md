@@ -430,3 +430,16 @@ W0 ──┬─ A1 A2 A3 A4 A5 A6 A7 A8 A9 A10   (Wave 1, 10 parallel)
   - Manual QA on real Windows and macOS machines: printing to a physical printer, setting the wallpaper, e-mail clients, HiDPI monitors.
   - An Apple Developer certificate for signing and notarisation; Windows code signing is optional.
   - A Flathub submission, if wanted.
+
+## 14. Status (2026-12-01)
+
+The port is implemented on `qt6-port` in this repository:
+
+- All Wave 1 and Wave 2 modules are present under `src/core`, `src/ui`, `src/platform` and `src/app`.
+- The legacy GTK sources are deleted. `check-no-gtk` enforces that no GTK/GDK/GLib/cairo/Pango identifier remains under `src/`.
+- The legacy self-test sequence is ported and compared against `tests/golden/legacy/selftest`; `LINPAINT_SELFTEST=<dir>` still works in the app.
+- A clean Linux Release build has no warnings and all 15 CTest targets pass, including the GUI self-test hook.
+- Linux platform services are implemented. Windows and macOS services are implemented but could not be compiled on this Linux machine; CI is the first real check for them.
+- Scanning on Windows and macOS remains disabled in the first release (Q3). Wallpaper, e-mail and colour-scheme detection are implemented.
+- The Windows and macOS packages, Flatpak, Nix and GitHub workflows are written but unverified locally: CI runners, signing and physical hardware are needed.
+- The application id is `io.github.jpsutton.Linpaint`; the binary and display name remain `linpaint` / `Paint`.
