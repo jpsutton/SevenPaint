@@ -9,6 +9,7 @@
 #include <QPainter>
 
 #include <cmath>
+#include <numbers>
 
 namespace lp {
 
@@ -62,6 +63,9 @@ void Editor::setImage(const QImage &image, const QString &filename)
     document.image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     document.filename = filename;
     document.dirty = false;
+    document.monochrome = false;
+    document.dpiX = 96.0;
+    document.dpiY = 96.0;
     emit imageSizeChanged();
     emit imageChanged(QRect());
     emit titleChanged();
@@ -167,6 +171,13 @@ void Editor::resizeSkew(double sxPercent, double syPercent,
         const QImage pixels = selGetPixels(*this);
         const int nw = qMax(1, int(std::lround(selection.rect.width() * sxPercent / 100.0)));
         const int nh = qMax(1, int(std::lround(selection.rect.height() * syPercent / 100.0)));
+        const double th = std::tan(skewXDeg * std::numbers::pi / 180.0);
+        const double tv = std::tan(skewYDeg * std::numbers::pi / 180.0);
+        if (nw + int(std::ceil(std::fabs(th) * nh)) > MaxImageDim
+            || nh + int(std::ceil(std::fabs(tv) * nw)) > MaxImageDim) {
+            raiseError(QStringLiteral("The image is too large. Choose smaller values."));
+            return;
+        }
         const QImage next = stretchSkewImage(pixels, nw, nh, skewXDeg, skewYDeg,
                                             state.color2, true);
         selection.pixels = next;
@@ -177,7 +188,11 @@ void Editor::resizeSkew(double sxPercent, double syPercent,
     }
     const int nw = qMax(1, int(std::lround(document.width() * sxPercent / 100.0)));
     const int nh = qMax(1, int(std::lround(document.height() * syPercent / 100.0)));
-    if (nw > MaxImageDim || nh > MaxImageDim) {
+    const double th = std::tan(skewXDeg * std::numbers::pi / 180.0);
+    const double tv = std::tan(skewYDeg * std::numbers::pi / 180.0);
+    if (nw > MaxImageDim || nh > MaxImageDim
+        || nw + int(std::ceil(std::fabs(th) * nh)) > MaxImageDim
+        || nh + int(std::ceil(std::fabs(tv) * nw)) > MaxImageDim) {
         raiseError(QStringLiteral("The image is too large. Choose smaller values."));
         return;
     }
