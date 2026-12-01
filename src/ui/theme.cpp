@@ -17,17 +17,33 @@ UiPalette uiPalette(ThemeMode mode)
     const bool dark = mode == ThemeMode::Dark || (mode == ThemeMode::Auto && systemPrefersDark());
     UiPalette p;
     p.dark = dark;
-    p.workspace = dark ? QColor(0x30, 0x30, 0x30) : QColor(0x80, 0x80, 0x80);
-    p.shadow = QColor(0, 0, 0);
-    p.rulerBackground = dark ? QColor(0x3A, 0x3A, 0x3A) : QColor(0xF0, 0xF0, 0xF0);
-    p.rulerLine = dark ? QColor(0x90, 0x90, 0x90) : QColor(0x60, 0x60, 0x60);
-    p.rulerText = dark ? QColor(0xD0, 0xD0, 0xD0) : QColor(0x20, 0x20, 0x20);
-    p.cellBorder = dark ? QColor(0x4A, 0x4A, 0x4A) : QColor(0xC8, 0xC8, 0xC8);
-    p.cellEmpty = dark ? QColor(0x25, 0x25, 0x25) : QColor(0xFF, 0xFF, 0xFF);
-    p.cellEmptyBorder = dark ? QColor(0x55, 0x55, 0x55) : QColor(0xA0, 0xA0, 0xA0);
-    p.highlight = dark ? QColor(0x2D, 0x7D, 0xD2) : QColor(0x33, 0x99, 0xFF);
-    p.foreground = dark ? QColor(0xE8, 0xE8, 0xE8) : QColor(0x10, 0x10, 0x10);
-    p.accent = QColor(0x1E, 0x5B, 0xB8);
+    if (!dark) {
+        p.workspace = QColor::fromRgb(0xC9D3E2);     // Win7 Paint's workspace blue-grey
+        p.shadow = QColor::fromRgb(0x73859E);
+        p.shadowAlpha = 0.35;
+        p.rulerBackground = QColor::fromRgb(0xF5F7FC);
+        p.rulerLine = QColor::fromRgb(0x99A8BF);
+        p.rulerText = QColor::fromRgb(0x40404D);
+        p.cellBorder = QColor::fromRgb(0x8C99A6);
+        p.cellEmpty = QColor::fromRgb(0xFAFAFA);
+        p.cellEmptyBorder = QColor::fromRgb(0xCCD1D9);
+        p.highlight = QColor::fromRgb(0xFAD980);
+        p.foreground = QColor::fromRgb(0x1A1A1A);
+        p.accent = QColor::fromRgb(0x1F4D99);
+    } else {
+        p.workspace = QColor::fromRgb(0x1E2228);
+        p.shadow = QColor::fromRgb(0x000000);
+        p.shadowAlpha = 0.55;
+        p.rulerBackground = QColor::fromRgb(0x2B2F36);
+        p.rulerLine = QColor::fromRgb(0x5A6270);
+        p.rulerText = QColor::fromRgb(0xC8CED6);
+        p.cellBorder = QColor::fromRgb(0x6A7380);
+        p.cellEmpty = QColor::fromRgb(0x353A42);
+        p.cellEmptyBorder = QColor::fromRgb(0x4A505A);
+        p.highlight = QColor::fromRgb(0x7A6225);
+        p.foreground = QColor::fromRgb(0xE6E9EE);
+        p.accent = QColor::fromRgb(0x8CB4F0);
+    }
     return p;
 }
 
@@ -63,6 +79,20 @@ void applyTheme(QApplication &app, ThemeMode mode)
         palette.setColor(QPalette::ToolTipText, Qt::black);
     }
     app.setPalette(palette);
+
+    const QString common = QStringLiteral(
+        "QLabel#ribbonGroupCaption { font-size: 0.85em; }");
+    const QString light = QStringLiteral(
+        "QTabWidget::pane { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:1 #E8EFF8); }"
+        "QLabel#ribbonGroupCaption { color: #3B4F6B; }"
+        "QToolButton:checked { background: #FCE4A8; }"
+        "QStatusBar { background: #DCE6F4; border-top: 1px solid #A8B8D0; }");
+    const QString dark = QStringLiteral(
+        "QTabWidget::pane { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #383D45, stop:1 #2E3238); }"
+        "QLabel#ribbonGroupCaption { color: #9FB0C8; }"
+        "QToolButton:checked { background: #5C4B1E; }"
+        "QStatusBar { background: #262A30; border-top: 1px solid #454B55; }");
+    app.setStyleSheet(common + (ui.dark ? dark : light));
 
     if (mode == ThemeMode::Light || mode == ThemeMode::Dark)
         QGuiApplication::styleHints()->setColorScheme(
