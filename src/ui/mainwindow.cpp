@@ -14,9 +14,11 @@
 #include "dialogs/editcolors.h"
 #include "dialogs/properties.h"
 #include "dialogs/resizeskew.h"
+#include "fullscreen.h"
 #include "platform/platform.h"
 #include "ribbon/ribbon.h"
 #include "theme.h"
+#include "thumbnail.h"
 
 #include <QAction>
 #include <QApplication>
@@ -30,9 +32,12 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QScreen>
+#include <QSlider>
 #include <QStatusBar>
 #include <QToolBar>
 #include <QToolButton>
+
+#include <cmath>
 
 namespace lp {
 
@@ -172,6 +177,7 @@ void MainWindow::buildActions()
     connect(m_actions->get(A::ZoomOut), &QAction::triggered, this, [this] { m_canvas->zoomStep(-1); });
     connect(m_actions->get(A::Zoom100), &QAction::triggered, this, [this] { m_canvas->setZoom(1.0); });
     connect(m_actions->get(A::FullScreen), &QAction::triggered, this, &MainWindow::toggleFullScreen);
+    connect(m_actions->get(A::Thumbnail), &QAction::triggered, this, &MainWindow::toggleThumbnail);
     connect(m_actions->get(A::SizeSmaller), &QAction::triggered, this, [this] { m_editor->tools().sizeStep(-1); });
     connect(m_actions->get(A::SizeLarger), &QAction::triggered, this, [this] { m_editor->tools().sizeStep(1); });
     connect(m_actions->get(A::ThemeAuto), &QAction::triggered, this, [this] { setTheme(0); });
@@ -295,7 +301,29 @@ void MainWindow::buildStatusBar()
     statusBar()->addPermanentWidget(m_statusSel);
     statusBar()->addPermanentWidget(m_statusSize);
     statusBar()->addPermanentWidget(m_statusFile);
+
+    auto *minus = new QToolButton(this);
+    minus->setText(QStringLiteral("−"));
+    minus->setAutoRaise(true);
+    m_zoomSlider = new QSlider(Qt::Horizontal, this);
+    m_zoomSlider->setRange(-30, 30);
+    m_zoomSlider->setPageStep(5);
+    m_zoomSlider->setFixedWidth(120);
+    auto *plus = new QToolButton(this);
+    plus->setText(QStringLiteral("+"));
+    plus->setAutoRaise(true);
     statusBar()->addPermanentWidget(m_statusZoom);
+    statusBar()->addPermanentWidget(minus);
+    statusBar()->addPermanentWidget(m_zoomSlider);
+    statusBar()->addPermanentWidget(plus);
+
+    connect(minus, &QToolButton::clicked, this, [this] { m_canvas->zoomStep(-1); });
+    connect(plus, &QToolButton::clicked, this, [this] { m_canvas->zoomStep(1); });
+    connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int value) {
+        if (m_updatingZoom)
+            return;
+        m_canvas->setZoom(std::pow(2.0, value / 10.0));
+    });
 }
 
 void MainWindow::connectEditor()
@@ -309,6 +337,11 @@ void MainWindow::connectEditor()
     });
     connect(m_canvas, &CanvasView::zoomChanged, this, [this](double zoom) {
         m_statusZoom->setText(QStringLiteral("%1%").arg(zoom * 100.0, 0, 'f', 1));
+        updateZoomSlider(zoom);
+    });
+    connect(m_canvas, &CanvasView::mouseMoved, this, [this](QPoint pos) {
+        m_statusPos->setText(pos.x() < 0 ? QString()
+                                         : QStringLiteral("%1, %2").arg(pos.x()).arg(pos.y()));
     });
 }
 
@@ -542,12 +575,38 @@ void MainWindow::setTheme(int mode)
     refreshTheme();
 }
 
+void MainWindow::updateZoomSlider(double zoom)
+{
+    if (!m_zoomSlider)
+        return;
+    m_updatingZoom = true;
+    m_zoomSlider->setValue(int(std::lround(std::log2(zoom) * 10.0)));
+    m_updatingZoom = false;
+}
+
 void MainWindow::toggleFullScreen()
 {
-    if (isFullScreen())
-        showNormal();
-    else
-        showFullScreen();
+    if (m_fullscreen) {
+        m_fullscreen->close();
+        return;
+    }
+    m_fullscreen = new FullScreenView(m_editor.get(), this);
+    m_fullscreen->setAttribute(Qt::WA_DeleteOnClose);
+    connect(m_fullscreen, &QObject::destroyed, this, [this] { m_fullscreen = nullptr; });
+    m_fullscreen->showFullScreen();
+    m_fullscreen->setFocus();
+}
+
+void MainWindow::toggleThumbnail()
+{
+    if (m_thumbnail) {
+        m_thumbnail->close();
+        m_thumbnail->deleteLater();
+        m_thumbnail = nullptr;
+        return;
+    }
+    m_thumbnail = new ThumbnailWindow(m_editor.get(), m_canvas, this);
+    m_thumbnail->show();
 }
 
 void MainWindow::refreshTheme()

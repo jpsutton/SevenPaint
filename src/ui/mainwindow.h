@@ -6,14 +6,17 @@
 #include <memory>
 
 class QLabel;
+class QSlider;
 
 namespace lp {
 
 class Actions;
 class CanvasView;
 class Editor;
+class FullScreenView;
 class Ribbon;
 class QtClipboardPort;
+class ThumbnailWindow;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -52,6 +55,8 @@ private:
     void setWallpaper(int mode);
     void setTheme(int mode);
     void toggleFullScreen();
+    void toggleThumbnail();
+    void updateZoomSlider(double zoom);
 
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Actions> m_actions;
@@ -63,6 +68,10 @@ private:
     QLabel *m_statusSize = nullptr;
     QLabel *m_statusFile = nullptr;
     QLabel *m_statusZoom = nullptr;
+    QSlider *m_zoomSlider = nullptr;
+    ThumbnailWindow *m_thumbnail = nullptr;
+    FullScreenView *m_fullscreen = nullptr;
+    bool m_updatingZoom = false;
 };
 
 } // namespace lp
