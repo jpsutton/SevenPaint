@@ -4,6 +4,7 @@
 #include "core/selection.h"
 #include "core/tools/toolmanager.h"
 #include "cursors.h"
+#include "rulers.h"
 
 #include <QContextMenuEvent>
 #include <QInputMethodEvent>
@@ -30,6 +31,22 @@ CanvasView::CanvasView(Editor *editor, QWidget *parent)
     setAttribute(Qt::WA_InputMethodEnabled, true);
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_InputMethodEnabled, true);
+
+    setViewportMargins(22, 22, 0, 0);
+    m_rulerCorner = new QWidget(this);
+    m_rulerCorner->setAutoFillBackground(true);
+    m_hRuler = new RulerWidget(Qt::Horizontal, this, this);
+    m_vRuler = new RulerWidget(Qt::Vertical, this, this);
+
+    connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, [this] {
+        updateRulers();
+        viewport()->update();
+    });
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
+        updateRulers();
+        viewport()->update();
+    });
+
     if (m_editor) {
         connect(m_editor, &Editor::imageSizeChanged, this, &CanvasView::updateView);
         connect(m_editor, &Editor::imageChanged, this, [this](QRect r) {
@@ -42,7 +59,9 @@ CanvasView::CanvasView(Editor *editor, QWidget *parent)
             setZoom(z, anchor);
         });
         connect(m_editor, &Editor::cursorChanged, this, &CanvasView::updateCursor);
+        connect(m_editor, &Editor::uiStateChanged, this, &CanvasView::applyRulersVisibility);
     }
+    applyRulersVisibility();
     updateView();
 }
 
@@ -100,7 +119,9 @@ void CanvasView::setZoom(double zoom, QPointF anchorWidget)
     verticalScrollBar()->setValue(int(std::lround(withoutScroll.y() - anchorWidget.y())));
 
     viewport()->update();
+    updateRulers();
     emit zoomChanged(m_zoom);
+    emit viewChanged();
 }
 
 void CanvasView::zoomStep(int direction)
@@ -119,6 +140,26 @@ void CanvasView::updateView()
 {
     updateScrollBars();
     viewport()->update();
+    updateRulers();
+    emit viewChanged();
+}
+
+void CanvasView::updateRulers()
+{
+    if (m_hRuler)
+        m_hRuler->update();
+    if (m_vRuler)
+        m_vRuler->update();
+}
+
+void CanvasView::applyRulersVisibility()
+{
+    const bool show = m_editor && m_editor->state.showRulers;
+    setViewportMargins(show ? 22 : 0, show ? 22 : 0, 0, 0);
+    m_hRuler->setVisible(show);
+    m_vRuler->setVisible(show);
+    m_rulerCorner->setVisible(show);
+    updateScrollBars();
 }
 
 void CanvasView::updateScrollBars()
@@ -153,6 +194,15 @@ void CanvasView::resizeEvent(QResizeEvent *event)
 {
     QAbstractScrollArea::resizeEvent(event);
     updateScrollBars();
+    const int left = viewport()->x();
+    const int top = viewport()->y();
+    if (m_rulerCorner)
+        m_rulerCorner->setGeometry(0, 0, left, top);
+    if (m_hRuler)
+        m_hRuler->setGeometry(left, 0, viewport()->width(), top);
+    if (m_vRuler)
+        m_vRuler->setGeometry(0, top, left, viewport()->height());
+    updateRulers();
 }
 
 void CanvasView::paintEvent(QPaintEvent *)
@@ -184,6 +234,8 @@ void CanvasView::paintEvent(QPaintEvent *)
     painter.setRenderHint(QPainter::Antialiasing, true);
     m_editor->tools().drawOverlay(painter, t);
     painter.restore();
+
+    drawResizeHandles(painter);
 }
 
 void CanvasView::drawGrid(QPainter &painter)
@@ -221,17 +273,17 @@ PointerEvent CanvasView::pointerEvent(QMouseEvent *event, int clickCount) const
 {
     PointerEvent e;
     e.imagePos = widgetToImage(event->position());
-    switch (event->button() == Qt::NoButton ? event->buttons() : event->buttons() | event->button()) {
-    case Qt::RightButton:
+    Qt::MouseButtons buttons = event->buttons();
+    if (event->button() != Qt::NoButton)
+        buttons |= event->button();
+    if (buttons & Qt::RightButton)
         e.button = Button::Right;
-        break;
-    case Qt::MiddleButton:
+    else if (buttons & Qt::MiddleButton)
         e.button = Button::Right;  // deliberate legacy quirk
-        break;
-    default:
+    else if (buttons & Qt::LeftButton)
         e.button = Button::Left;
-        break;
-    }
+    else
+        e.button = Button::None;
     if (event->modifiers() & Qt::ShiftModifier)
         e.mods |= Mod::Shift;
     if (event->modifiers() & Qt::ControlModifier)
@@ -290,6 +342,28 @@ void CanvasView::mousePressEvent(QMouseEvent *event)
         return;
     setFocus();
     updateMouse(event->position().toPoint());
+
+    if (event->button() == Qt::LeftButton && !m_toolDragging) {
+        const int handle = resizeHandleHit(event->position());
+        if (handle) {
+            m_editor->toolCommitPending();
+            m_dragHandle = handle;
+            m_newWidth = m_editor->document.width();
+            m_newHeight = m_editor->document.height();
+            viewport()->update();
+            return;
+        }
+    }
+
+    if (m_toolDragging && event->button() != Qt::NoButton
+        && (event->button() == Qt::RightButton ? Button::Right : Button::Left) != m_toolButton) {
+        m_editor->toolCancel();
+        m_toolDragging = false;
+        return;
+    }
+
+    m_toolDragging = true;
+    m_toolButton = pointerEvent(event, 1).button;
     m_editor->toolPress(pointerEvent(event, 1));
 }
 
@@ -308,6 +382,18 @@ void CanvasView::mouseMoveEvent(QMouseEvent *event)
     if (!m_editor)
         return;
     updateMouse(event->position().toPoint());
+
+    if (m_dragHandle) {
+        const QPointF image = widgetToImage(event->position());
+        if (m_dragHandle & 1)
+            m_newWidth = std::clamp(int(std::lround(image.x())), 1, MaxImageDim);
+        if (m_dragHandle & 2)
+            m_newHeight = std::clamp(int(std::lround(image.y())), 1, MaxImageDim);
+        m_editor->notifyStatus();
+        viewport()->update();
+        return;
+    }
+
     PointerEvent e = pointerEvent(event, 1);
     if (event->buttons() == Qt::NoButton)
         e.button = Button::None;
@@ -318,6 +404,17 @@ void CanvasView::mouseReleaseEvent(QMouseEvent *event)
 {
     if (!m_editor)
         return;
+    if (m_dragHandle) {
+        const int w = m_newWidth;
+        const int h = m_newHeight;
+        m_dragHandle = 0;
+        m_editor->setSize(w, h);
+        viewport()->update();
+        return;
+    }
+    if (!m_toolDragging)
+        return;
+    m_toolDragging = false;
     m_editor->toolRelease(pointerEvent(event, 1));
 }
 
@@ -389,12 +486,60 @@ QVariant CanvasView::inputMethodQuery(Qt::InputMethodQuery query) const
     return QAbstractScrollArea::inputMethodQuery(query);
 }
 
+int CanvasView::resizeHandleHit(const QPointF &widgetPos) const
+{
+    if (!m_editor || m_editor->document.image.isNull())
+        return 0;
+    const ViewTransform t = viewTransform();
+    const double iw = m_editor->document.width() * t.zoom;
+    const double ih = m_editor->document.height() * t.zoom;
+    const double right = t.origin.x() + iw + 2;
+    const double bottom = t.origin.y() + ih + 2;
+    const double radius = 7.0;
+    if (qAbs(widgetPos.x() - right) <= radius && qAbs(widgetPos.y() - bottom) <= radius)
+        return 3;
+    if (qAbs(widgetPos.x() - right) <= radius && qAbs(widgetPos.y() - (t.origin.y() + ih / 2)) <= radius)
+        return 1;
+    if (qAbs(widgetPos.x() - (t.origin.x() + iw / 2)) <= radius && qAbs(widgetPos.y() - bottom) <= radius)
+        return 2;
+    return 0;
+}
+
+void CanvasView::drawResizeHandles(QPainter &painter)
+{
+    if (!m_editor || m_editor->document.image.isNull())
+        return;
+    const ViewTransform t = viewTransform();
+    const double iw = m_editor->document.width() * t.zoom;
+    const double ih = m_editor->document.height() * t.zoom;
+
+    if (m_dragHandle) {
+        QPen pen(palette().color(QPalette::WindowText), 1, Qt::DashLine);
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(QRectF(t.origin.x() - 0.5, t.origin.y() - 0.5,
+                                m_newWidth * t.zoom + 1, m_newHeight * t.zoom + 1));
+        return;
+    }
+
+    painter.setPen(QPen(QColor(0x40, 0x40, 0x40), 1));
+    painter.setBrush(QColor(0xF0, 0xF0, 0xF0));
+    const double size = 5;
+    auto handle = [&](double x, double y) {
+        painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size));
+    };
+    handle(t.origin.x() + iw + 2, t.origin.y() + ih / 2);
+    handle(t.origin.x() + iw / 2, t.origin.y() + ih + 2);
+    handle(t.origin.x() + iw + 2, t.origin.y() + ih + 2);
+}
+
 void CanvasView::updateMouse(QPoint widgetPos)
 {
     const QPointF image = widgetToImage(widgetPos);
     m_mouseImage = QPoint(int(std::floor(image.x())), int(std::floor(image.y())));
     if (m_editor)
         m_editor->notifyStatus();
+    emit mouseMoved(m_mouseImage);
     updateCursor();
 }
 
@@ -402,6 +547,19 @@ void CanvasView::updateCursor()
 {
     if (!m_editor)
         return;
+    const int handle = m_dragHandle ? m_dragHandle : resizeHandleHit(viewport()->mapFromGlobal(QCursor::pos()));
+    if (handle == 1) {
+        viewport()->setCursor(Qt::SizeHorCursor);
+        return;
+    }
+    if (handle == 2) {
+        viewport()->setCursor(Qt::SizeVerCursor);
+        return;
+    }
+    if (handle == 3) {
+        viewport()->setCursor(Qt::SizeFDiagCursor);
+        return;
+    }
     const CursorKind kind = m_editor->tools().cursorAt(QPointF(m_mouseImage));
     viewport()->setCursor(cursorFor(kind));
 }
