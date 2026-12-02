@@ -68,12 +68,17 @@ bool loadImage(const QString &path, QImage *image, double *dpiX, double *dpiY,
     p.drawImage(0, 0, loaded);
     p.end();
     *image = flattened;
-    const int dmX = loaded.dotsPerMeterX();
-    const int dmY = loaded.dotsPerMeterY();
+    // A file without a resolution gets Qt's default, which depends on the
+    // platform and on whether a GUI is running (72 or 96 dpi, or the screen's).
+    // Paint treats it as 96 dpi; so do we, the same everywhere.
+    const QImage blank(1, 1, QImage::Format_ARGB32_Premultiplied);
+    auto dpiOf = [](int dotsPerMeter, int defaultDotsPerMeter) {
+        return dotsPerMeter > 0 && dotsPerMeter != defaultDotsPerMeter ? dotsPerMeter * 0.0254 : 96.0;
+    };
     if (dpiX)
-        *dpiX = dmX > 0 ? dmX * 0.0254 : 96.0;
+        *dpiX = dpiOf(loaded.dotsPerMeterX(), blank.dotsPerMeterX());
     if (dpiY)
-        *dpiY = dmY > 0 ? dmY * 0.0254 : 96.0;
+        *dpiY = dpiOf(loaded.dotsPerMeterY(), blank.dotsPerMeterY());
     return true;
 }
 
