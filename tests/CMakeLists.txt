@@ -31,6 +31,11 @@ foreach(test_source ${SEVENPAINT_TEST_SOURCES})
 endforeach()
 
 if(TARGET sevenpaint)
+    # --convert must work with no display and no platform plugin.
+    add_test(NAME app_convert
+        COMMAND sevenpaint --convert "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/photo.png"
+                "${CMAKE_CURRENT_BINARY_DIR}/convert-smoke.bmp" bmp24)
+
     add_test(NAME app_selftest COMMAND $<TARGET_FILE:sevenpaint>)
     set_tests_properties(app_selftest PROPERTIES
         ENVIRONMENT "${SEVENPAINT_TEST_ENV};SEVENPAINT_SELFTEST=${CMAKE_CURRENT_BINARY_DIR}/selftest-out;SEVENPAINT_SELFTEST_START=${CMAKE_CURRENT_SOURCE_DIR}/golden/legacy/selftest/00-pattern.png"

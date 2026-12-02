@@ -16,10 +16,11 @@
 
 int main(int argc, char **argv)
 {
-    // --convert runs before any window exists.
+    // --convert runs without a window, and without a GUI platform: decoding,
+    // flattening and encoding need only QImage, so it works headless and in
+    // installs that don't ship the offscreen platform plugin.
     if (argc >= 2 && std::strcmp(argv[1], "--convert") == 0) {
-        qputenv("QT_QPA_PLATFORM", "offscreen");
-        QGuiApplication app(argc, argv);
+        QCoreApplication app(argc, argv);
         QCoreApplication::setOrganizationName(QStringLiteral("jpsutton"));
         QCoreApplication::setApplicationName(QString::fromLatin1(lp::AppName));
         QCoreApplication::setApplicationVersion(QString::fromLatin1(lp::AppVersion));
