@@ -2,7 +2,7 @@
 //
 // Ported from the legacy GTK self-test: it drives the real Editor and ToolManager
 // code paths with no window and no GTK types. The test in
-// tst_selftest_sequence.cpp and the LINPAINT_SELFTEST hook in the app both run
+// tst_selftest_sequence.cpp and the SEVENPAINT_SELFTEST hook in the app both run
 // it, so the sequence is exercised exactly as a user would exercise it.
 #pragma once
 
@@ -241,6 +241,18 @@ inline void runFullSequence(lp::Editor &ed, const QString &outDir, const Snapsho
 {
     ed.setImage(lp::newImage(240, 160, lp::Rgb(1, 1, 1)));
     drawTestPattern(ed);
+    snapshotStep(ed, outDir, 0, QStringLiteral("pattern"), fn);
+    runOperationSequence(ed, outDir, fn, 1);
+}
+
+// The same run starting from a given pattern image instead of drawing it. The
+// drawn pattern has text, which each platform's fonts render differently; a
+// fixed start keeps the whole run comparable across platforms.
+inline void runSequenceFrom(lp::Editor &ed, const QImage &pattern, const QString &outDir,
+                            const SnapshotFn &fn)
+{
+    ed.setImage(pattern.convertToFormat(QImage::Format_ARGB32_Premultiplied));
+    ed.undoClear();
     snapshotStep(ed, outDir, 0, QStringLiteral("pattern"), fn);
     runOperationSequence(ed, outDir, fn, 1);
 }

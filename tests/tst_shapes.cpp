@@ -304,7 +304,7 @@ void TstShapes::shapesSheetMatchesQtGolden()
 {
     const QImage actual = renderShapeSheet();
 
-    const QString updateDir = qEnvironmentVariable("LINPAINT_UPDATE_GOLDEN");
+    const QString updateDir = qEnvironmentVariable("SEVENPAINT_UPDATE_GOLDEN");
     if (!updateDir.isEmpty()) {
         QDir().mkpath(updateDir);
         QVERIFY(actual.save(updateDir + QStringLiteral("/shapes-all.png"), "PNG"));
@@ -312,7 +312,7 @@ void TstShapes::shapesSheetMatchesQtGolden()
 
     const QString goldenPath = QFINDTESTDATA("golden/qt/shapes-all.png");
     if (goldenPath.isEmpty())
-        QSKIP("golden/qt/shapes-all.png not generated yet (set LINPAINT_UPDATE_GOLDEN)");
+        QSKIP("golden/qt/shapes-all.png not generated yet (set SEVENPAINT_UPDATE_GOLDEN)");
     const QImage golden(goldenPath);
     QVERIFY(!golden.isNull());
     const testutil::DiffResult diff = testutil::compareImages(actual, golden);

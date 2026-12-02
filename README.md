@@ -1,195 +1,138 @@
-# linpaint: Windows 7 Paint for Linux
+# SevenPaint
 
-A native Qt 6/C++ re-implementation of `mspaint.exe` 6.1.7600 (Windows 7 RTM, x64),
-built by reverse-engineering the binary in `../mspaint.exe`.
+Paint from Windows 7, for Linux. SevenPaint looks and works like the
+original: the same ribbon, tools, brushes, shapes, colours and shortcuts.
+Windows and macOS builds are also available, on a best-effort basis.
 
+![SevenPaint with a drawing of a house on a hill](docs/screenshots/sevenpaint-light.png)
+
+It follows your desktop's light or dark theme:
+
+![SevenPaint in the dark theme](docs/screenshots/sevenpaint-dark.png)
+
+## Install
+
+Download SevenPaint from the [Releases page](https://github.com/jpsutton/SevenPaint/releases/latest):
+
+| Platform | Download |
+| --- | --- |
+| Linux | `sevenpaint-<version>-x86_64.AppImage`, or `-aarch64.AppImage` for 64-bit ARM. Needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 or newer, Arch). |
+| Linux (Flatpak) | `sevenpaint-<version>-x86_64.flatpak` |
+| Arch Linux | the [jpsutton pacman repository](#arch-linux), or `sevenpaint-<version>-1-x86_64.pkg.tar.zst` |
+| Windows | `sevenpaint-<version>-windows-x64.zip` (Windows 10 or 11, 64-bit) |
+| macOS | `sevenpaint-<version>-macos-arm64.dmg` (Apple silicon, macOS 14.4 or newer) |
+
+The Windows and macOS builds are signed with SevenPaint's own certificate, not
+one bought from Microsoft or Apple, so both systems warn you the first time you
+open them. [Checking a download](docs/verifying-downloads.md) explains how to
+verify any file from a release.
+
+### Linux
+
+Make the AppImage executable and run it:
+
+```bash
+chmod +x sevenpaint-*-x86_64.AppImage
 ```
-src/        Qt 6/C++ sources (core, ui, platform, app)
-re/         scripts used for the reverse engineering (no Microsoft code or assets)
-flatpak/    Flatpak manifest, AppStream metainfo and app icon
-default.nix Nix package    shell.nix  dev shell
+
+```bash
+./sevenpaint-*-x86_64.AppImage
 ```
 
-## Build and run
+Or install the Flatpak bundle (it takes the KDE runtime from Flathub):
 
-You need a C++20 compiler, CMake 3.21 or later, Ninja, and the Qt 6 development
-files (Qt 6.8 is the minimum; 6.12 LTS is the shipped version). Install them with
-your distro's command below, then build:
+```bash
+flatpak install --user sevenpaint-*-x86_64.flatpak
+```
+
+### Arch Linux
+
+SevenPaint is in the signed [jpsutton pacman repository](https://github.com/jpsutton/arch-repo),
+which also has the setup instructions. Pacman keeps it up to date.
+
+```bash
+curl -fsSLO https://jpsutton.github.io/arch-repo/setup.sh
+bash setup.sh --install sevenpaint
+```
+
+### macOS
+
+The easiest way to install or update is the install script. It downloads the
+latest release, checks it against the release's checksums and SevenPaint's
+signing certificate, and copies SevenPaint into `/Applications`:
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-./build/linpaint [file]
+curl -fsSL https://raw.githubusercontent.com/jpsutton/SevenPaint/main/scripts/install-macos.sh | bash
 ```
 
-| Distro | Build dependencies |
-|---|---|
-| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install build-essential cmake ninja-build pkg-config qt6-base-dev qt6-svg-dev qt6-image-formats-plugins libgl1-mesa-dev` |
-| Fedora, RHEL, CentOS Stream | `sudo dnf install gcc-c++ cmake ninja-build pkgconf-pkg-config qt6-qtbase-devel qt6-qtsvg-devel qt6-qtimageformats mesa-libGL-devel` |
-| Arch, Manjaro, EndeavourOS | `sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-svg qt6-imageformats` |
-| openSUSE Tumbleweed / Leap | `sudo zypper install gcc-c++ cmake ninja pkg-config qt6-base-devel qt6-svg-devel qt6-imageformats-devel Mesa-libGL-devel` |
-| Void | `sudo xbps-install -S base-devel cmake ninja pkg-config qt6-base-devel qt6-svg-devel qt6-imageformats-devel` |
-| Alpine | `sudo apk add build-base cmake ninja pkgconf qt6-qtbase-dev qt6-qtsvg-dev qt6-qtimageformats-dev mesa-dev` |
-| Gentoo | `sudo emerge --ask dev-qt/qtbase dev-qt/qtsvg dev-qt/qtimageformats` (the toolchain is already present) |
-| NixOS | see below |
+Files downloaded with `curl` aren't quarantined, so SevenPaint opens without a
+Gatekeeper prompt. Run the same command again to update.
 
-These runtime packages are optional:
-
-- `xdg-utils`: *Send in e-mail*.
-- SANE (`sane-utils` on Debian/Ubuntu, `sane-backends` on Fedora/openSUSE, `sane` on Arch):
-  *From scanner or camera*.
-
-### Installing
+If you download the `.dmg` in a browser instead, macOS says Apple could not
+verify that SevenPaint is free of malware. After the first attempt to open it,
+go to **System Settings › Privacy & Security** and click **Open Anyway**. Or
+clear the quarantine from a terminal:
 
 ```sh
-cmake --install build --prefix ~/.local
-sudo cmake --install build --prefix /usr/local
+xattr -dr com.apple.quarantine /Applications/SevenPaint.app
 ```
 
-### NixOS
+### Windows
 
-```sh
-nix-build              # -> ./result/bin/linpaint (wrapped, recommended)
-# or, for development
-nix-shell --run 'cmake -S . -B build -G Ninja && cmake --build build'
-```
+Unzip the folder anywhere and run `SevenPaint.exe`. If SmartScreen says
+"Windows protected your PC", click **More info**, then **Run anyway**.
 
-### Command line
+### Updates
 
-`linpaint --convert IN OUT [png|jpeg|bmp24|bmp8|bmp4|bmp1|gif|tiff]` re-saves an image without
-opening a window.
+SevenPaint doesn't check for updates itself. On Arch, pacman updates it; on
+macOS, run the install script again. Otherwise, download the new release.
 
-## Flatpak
+## Using SevenPaint
 
-`flatpak/io.github.jpsutton.Linpaint.yml` builds against the KDE Qt 6 runtime. You need `flatpak` and
-`flatpak-builder` (from your distro, or `flatpak install flathub org.flatpak.Builder`, which then
-runs as `flatpak run org.flatpak.Builder` in place of `flatpak-builder`).
+If you've used Paint in Windows 7, you already know how. Everything is where it
+was: Paste and Select, the nine brushes, the 23 shapes (which you can still move,
+resize and restyle after drawing them), text, the colour palette, zoom, rulers
+and gridlines, and the same keyboard shortcuts.
 
-Build and install it for the current user:
+A few extras:
 
-```sh
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak-builder --user --install --install-deps-from=flathub --force-clean \
-    flatpak/build-dir flatpak/io.github.jpsutton.Linpaint.yml
-flatpak run io.github.jpsutton.Linpaint
-```
+- **Dark theme.** View › Theme chooses Auto, Light or Dark. Auto follows your
+  desktop.
+- **Window frame.** SevenPaint draws Paint's own title bar. To use your
+  desktop's frame instead, set `CustomTitleBar=false` under `[View]` in
+  `~/.config/sevenpaint/settings.ini`.
+- **Coming from linpaint?** Your settings and recent pictures carry over on the
+  first start.
 
-### Distributing
+[Features](docs/features.md) has the full list, and where SevenPaint differs
+from the original.
 
-**A single-file bundle.** This is the easiest option. Export to a local repo, then pack a
-`.flatpak` file you can attach to a GitHub release:
+## Credits
 
-```sh
-flatpak-builder --repo=flatpak/repo --force-clean flatpak/build-dir flatpak/io.github.jpsutton.Linpaint.yml
-flatpak build-bundle flatpak/repo linpaint.flatpak io.github.jpsutton.Linpaint \
-    --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
-```
+SevenPaint is a fork of [linpaint](https://github.com/Thingybob8055/linux-paint)
+by Akshay Gopinath. linpaint re-implements Windows 7 Paint in GTK 3, and its
+author worked out how the original behaves: the tool sizes, the shape
+geometry, the palette and more ([how](docs/analysis.md)). SevenPaint moves that
+work to Qt 6 so it also runs on Windows and macOS, and puts extra effort into
+looking like the original.
 
-Users install it with `flatpak install --user linpaint.flatpak`. `--runtime-repo` lets Flatpak
-fetch the KDE runtime from Flathub automatically. Bundles don't auto-update. Each release means
-building and sharing a new file.
+**Prefer a GTK app?** Use [linpaint](https://github.com/Thingybob8055/linux-paint).
 
-**Your own repository.** Users get updates through `flatpak update`. Build with
-`--gpg-sign=KEYID --repo=flatpak/repo`, then host the `flatpak/repo` directory on any static host
-(GitHub Pages, S3, a web server). Publish a `.flatpakrepo` file that points at it with the public
-GPG key. Users add it once with `flatpak remote-add`.
+## More
 
-**Flathub.** This reaches the most users and gives you updates and the store listing. Before
-submitting:
+- [Features](docs/features.md)
+- [Checking a download](docs/verifying-downloads.md)
+- [Building from source](docs/building.md)
+- [How the original was analysed](docs/analysis.md)
+- [Development and releases](docs/development.md)
 
-1. The app ID is `io.github.jpsutton.Linpaint`; change it if you publish under a different
-   account. It appears in the manifest, the metainfo, the file names under `flatpak/`, the
-   desktop file, and `AppId` in `src/core/appinfo.h`.
-2. Point the manifest's source at a tagged release instead of the local directory:
-   `type: git`, `url: <your repository>`, `tag: v7.0`, `commit: <sha>`.
-3. Add screenshots, and a `<project_license>` once the project has a license, to the metainfo.
-   Check the result with `flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest
-   <manifest>`.
-4. Fork `flathub/flathub`, add the manifest on a branch based on `new-pr`, and open a pull request
-   (see <https://docs.flathub.org/docs/for-app-authors/submission>).
+## License
 
-### Sandbox limitations
+linpaint, which SevenPaint is built on, has not chosen a license yet, so for now
+SevenPaint has none either. This will be settled with linpaint's author.
 
-- *Set as desktop background* uses the wallpaper portal when available and falls back to
-  `gsettings`. Inside Flatpak only the portal can change the real wallpaper.
-- *From scanner or camera* is unavailable, because `scanimage` isn't in the runtime.
-- Open/Save use the Qt file chooser, which is portal-backed inside Flatpak. The manifest grants
-  Pictures and Documents for the recent-pictures list and drag-and-drop paths.
+The bundled fonts, Carlito and Selawik, are under the SIL Open Font License 1.1.
 
-## How the original was analysed
-
-1. **PE resources.** The 802 bitmaps, 36 cursors, 152 icons, the compiled ribbon (`UIFILE`) and 16
-   PNG media textures were listed and extracted (`re/extract.py`). There are no string, menu or
-   dialog tables because those live in `mspaint.exe.mui`.
-2. **Symbols.** The CodeView record gives `mspaint.pdb` / `811B1B09BA4247838A859E3C334EA8832`. The
-   public PDB from Microsoft's symbol server supplied about 2,100 class and method names
-   (`CPBView::OnZoom800`, `CShapeStore::CreateHeart`, `CEraserTool::OnDrag`, …), which map out
-   every feature.
-3. **Decompilation.** Ghidra 12 headless, with the PDB applied, decompiled all 4,307 application
-   functions (`re/DumpAll.java`, `re/DumpSyms.java`).
-4. **Data recovery.** Constant tables were read straight from the image (`re/rd.py`). The shape
-   geometry was recovered by **emulating** `CShapeStore::Create*` with Unicorn, which stubs
-   `operator new`, `AddPrimitive` and `map::operator[]` (`re/emu.py`).
-
-### Recovered facts used verbatim
-
-| What | Source in binary | Value |
-|---|---|---|
-| Default palette (20) | `CColorGallerySite::GetDynamicItemInfo` immediates | `000000 7F7F7F 880015 ED1C24 FF7F27 FFF200 22B14C 00A2E8 3F48CC A349A4 / FFFFFF C3C3C3 B97A57 FFAEC9 FFC90E EFE4B0 B5E61D 99D9EA 7092BE C8BFE7` + 10 custom slots |
-| Zoom presets | `CImgWnd::presetZooms` | 12.5, 25, 50, 100, 200, 300, 400, 500, 600, 700, 800 % |
-| Pencil / Brush / Calligraphy | `CPencilTool`, `CBrushTool`, `CCaligraphicBrushTool` ctors | 1-2-3-4 / 1-3-5-8 / 3-5-8-10 px |
-| Oil, Crayon, Marker, Watercolor / Natural pencil | `CPBApp::AddTools` | 8-16-30-40 / 4-6-8-10 px |
-| Airbrush / Eraser / Shapes | `CAirBrushTool`, `CEraserTool`, `CShapeTool` ctors | 4-8-16-24 / 4-6-8-10 / 1-3-5-8 px |
-| Max custom stroke width | `CImgTool::SetStrokeWidth` (`< 0x33`) | 50 px (Ctrl +/−) |
-| Airbrush algorithm | `CAirBrushTool::OnDrag` | 10 random pixels per tick inside a circle of diameter `(size+1)&~1` (min 4) |
-| Eraser | `CEraserTool::OnDrag` | left: paint colour 2; right: replace colour 1 → colour 2 only |
-| 23 shapes | `CShapeStore::Create*` (emulated) | exact line/Bézier/arc primitive lists in a −50…50 box (`src/shapes.c`) |
-| Rounded-rect radius | `CPrimitiveRoundedRect::AddToPGSPath` | `min(16px, w/2, h/2)` |
-| Shape transform | `CDrawShapeOperation::CreateWorldTransformMatrix` | scale → rotate → flip → translate (live shapes can be rotated/flipped) |
-| Gridline colours | `CImgWnd::DrawGrid` | halftone `#C0C0C0` / `#808080` |
-| Settings keys | strings | `ShowRulers ShowStatusBar ShowGrid BMPWidth BMPHeight …` (stored in `~/.config/linpaint/settings.ini`) |
-| Saved-size limit | `CPBApp::InitInstance` | sizes above 5000 px are ignored on start |
-
-## Feature parity
-
-**Implemented**
-
-- **Ribbon:** File menu, Home, View, and a contextual Text tab; Quick Access Toolbar (Save, Undo, Redo).
-- **Clipboard:** Paste, Paste from, Cut, Copy. Pasting a larger image grows the canvas.
-- **Image:** Rectangular and free-form selection, Select all, Invert selection, Delete, Transparent selection, Crop, Resize and Skew (percentage or pixels, aspect lock, ±89° skew), Rotate 90/180, Flip horizontal/vertical, Invert colours (Ctrl+Shift+I). These apply to the selection when there is one.
-- **Selections:** move, stretch with 8 handles, arrow-key nudge, Ctrl-drag to copy, Shift-drag to smear. The vacated area fills with colour 2.
-- **Tools:** Pencil, Fill (exact-colour flood), Text, Eraser (both modes), Colour picker (returns to the previous tool), Magnifier (left to zoom in, right to zoom out, hover preview).
-- **Brushes:** Brush, Calligraphy 1 and 2, Airbrush, Oil, Crayon, Marker, Natural pencil, Watercolor.
-- **Shapes:** all 23 (Line, Curve with two bends, Oval, Rectangle, Rounded rectangle, Polygon, Triangle, Right triangle, Diamond, Pentagon, Hexagon, 4 arrows, 4/5/6-point stars, 3 callouts, Heart, Lightning).
-  - Shapes stay live after drawing: resize via handles, move, nudge, rotate/flip, and recolour or resize the outline before committing.
-  - Shift constrains to square/circle, or to 45° for lines.
-  - Outline and Fill each offer 7 media.
-  - Shapes are anti-aliased.
-- **Colours:** Size gallery; Colour 1 and 2 (right mouse button draws with colour 2 throughout); Edit colours, which fills the 10-slot custom row and is remembered.
-- **Text:** font, size, Bold/Italic/Underline/Strikethrough, opaque or transparent background. Selection, caret navigation, and clipboard work inside the box.
-- **View:** Zoom in/out/100%, zoom slider, Ctrl+wheel; Rulers; Gridlines; Status bar (cursor position, selection size, image size, file size); Full screen; Thumbnail window.
-- **Theme (Linux addition):** View → Theme → Auto / Light / Dark. Auto follows the desktop, live, through `QStyleHints::colorScheme` and the Settings portal `color-scheme` key. Light and Dark force the matching scheme. The choice is saved as `Theme=` in `settings.ini`.
-- **Title bar:** Paint draws its own title bar like the original (app icon, quick access toolbar, title, minimize/maximize/close). The desktop still moves, resizes and snaps the window. To use the desktop's native frame instead, set `CustomTitleBar=false` under `[View]` in `settings.ini`, or start with `LINPAINT_NATIVE_DECORATIONS=1`.
-- **File:** New, Open, Save, Save as (PNG, JPEG, 24-bit/256/16-colour/monochrome BMP, GIF, TIFF), Print, Page setup, Print preview, Set as desktop background (Fill/Tile/Centre, through GNOME `gsettings`), Properties (units in/cm/px, black-and-white conversion, Default), Recent pictures, drag-and-drop open, save-changes prompt.
-- **Canvas:** resize by dragging the edge handles; 50-level undo/redo.
-- **Shortcuts:** Ctrl+N/O/S/P/Z/Y/X/C/V/A/E/W/R/G, Ctrl+Shift+X, F11, F12, Ctrl+PgUp/PgDn, Ctrl +/−, Delete, Esc.
-
-**Adapted for Linux**
-
-- *From scanner or camera* (WIA) runs SANE's `scanimage`.
-- *Send in e-mail* (MAPI) runs `xdg-email --attach`.
-- *Help* opens the About dialog.
-
-**Approximated**
-
-- The artistic media textures are generated procedurally rather than copied from Microsoft's PNG resources, so they look similar, not identical.
-- Gridline spacing per zoom level and the default canvas size are close to the original but not byte-exact.
-- Text formatting applies to the whole text box.
-
-**Not implemented**
-
-- OLE embedding/server (`COleServerDoc`).
-- Tablet pressure and multi-touch gestures.
-- Crash-recovery autosave (`RecoveryData`).
-- Ribbon keytips and QAT customisation.
-- Print scaling options ("Adjust to %", "Fit to N pages"); images larger than the page are always shrunk to fit.
+Windows and Paint are trademarks of Microsoft. SevenPaint is an independent
+re-implementation, not affiliated with or endorsed by Microsoft, and contains
+no Microsoft code or images.

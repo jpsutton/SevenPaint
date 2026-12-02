@@ -27,7 +27,12 @@ struct Settings {
     bool strike = false;
 
     static QString filePath();
+    // linpaint's settings file: the GTK original's, and this fork's before it
+    // became SevenPaint. Same format and keys.
     static QString legacyPath();
+    // Copies legacyPath() to filePath() when only the legacy file exists, so
+    // the settings and recent files carry over. Returns whether it copied.
+    static bool migrateLegacy();
 };
 
 // Pure INI access. The legacy GTK build used GKeyFile; the value layout is

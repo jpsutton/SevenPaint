@@ -19,7 +19,7 @@ private slots:
     void wallpaperWithMissingFileFails()
     {
         lp::PlatformServices &services = lp::PlatformServices::instance();
-        QVERIFY(!services.setWallpaper(QStringLiteral("/nonexistent/linpaint-test.png"),
+        QVERIFY(!services.setWallpaper(QStringLiteral("/nonexistent/sevenpaint-test.png"),
                                        lp::WallpaperMode::Fill));
     }
 

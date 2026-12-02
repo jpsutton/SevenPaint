@@ -4,8 +4,9 @@
 *.d
 
 # binaries (any name the executable gets copied/renamed to)
+/sevenpaint
+/sevenpaint_*
 /linpaint
-/linpaint_*
 *.exe
 *.dll
 *.so

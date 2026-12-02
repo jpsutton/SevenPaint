@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(linpaint VERSION 7.0 LANGUAGES CXX)
+project(sevenpaint VERSION 7.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,10 +17,17 @@ endif()
 
 qt_standard_project_setup()
 
+# No fused multiply-add contraction: GCC and Clang contract a*b+c on ARM64 by
+# default, which rounds differently from x86-64 and moves pixels (the
+# airbrush, shape edges). Every platform must draw the same image.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-ffp-contract=off)
+endif()
+
 include(CTest)
 
-include(cmake/LinpaintIcons.cmake)
-include(cmake/LinpaintDeploy.cmake)
+include(cmake/SevenPaintIcons.cmake)
+include(cmake/SevenPaintDeploy.cmake)
 
 add_subdirectory(src/core)
 add_subdirectory(src/platform)
@@ -32,58 +39,61 @@ add_custom_target(check-no-gtk
     VERBATIM
 )
 
-qt_add_executable(linpaint src/app/main.cpp)
-target_link_libraries(linpaint PRIVATE linpaint_ui)
+qt_add_executable(sevenpaint src/app/main.cpp)
+target_link_libraries(sevenpaint PRIVATE sevenpaint_ui)
 
-set_target_properties(linpaint PROPERTIES
+set_target_properties(sevenpaint PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
-    MACOSX_BUNDLE_BUNDLE_NAME "Paint"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.jpsutton.Linpaint"
+    MACOSX_BUNDLE_BUNDLE_NAME "SevenPaint"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.jpsutton.SevenPaint"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_ICON_FILE linpaint.icns
+    MACOSX_BUNDLE_ICON_FILE sevenpaint.icns
 )
+# SevenPaint.exe and SevenPaint.app; Linux keeps the lowercase command name.
+if(WIN32 OR APPLE)
+    set_target_properties(sevenpaint PROPERTIES OUTPUT_NAME SevenPaint)
+endif()
 
 if(WIN32)
     enable_language(RC)
-    configure_file(resources/linpaint.rc.in "${CMAKE_CURRENT_BINARY_DIR}/linpaint.rc" @ONLY)
-    target_sources(linpaint PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/linpaint.rc")
-    # The .rc file refers to linpaint.ico by name; the resource compiler
+    configure_file(resources/sevenpaint.rc.in "${CMAKE_CURRENT_BINARY_DIR}/sevenpaint.rc" @ONLY)
+    target_sources(sevenpaint PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/sevenpaint.rc")
+    # The .rc file refers to sevenpaint.ico by name; the resource compiler
     # searches the include path for it.
-    target_include_directories(linpaint PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+    target_include_directories(sevenpaint PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
 elseif(APPLE)
-    set_target_properties(linpaint PROPERTIES
+    set_target_properties(sevenpaint PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/resources/Info.plist.in"
     )
-    set_source_files_properties(resources/linpaint.icns PROPERTIES
+    set_source_files_properties(resources/sevenpaint.icns PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources
     )
-    target_sources(linpaint PRIVATE resources/linpaint.icns)
+    target_sources(sevenpaint PRIVATE resources/sevenpaint.icns)
 endif()
 
-linpaint_add_icon_target()
+sevenpaint_add_icon_target()
 
-install(TARGETS linpaint
+install(TARGETS sevenpaint
     BUNDLE DESTINATION .
     RUNTIME DESTINATION bin
 )
 
 if(UNIX AND NOT APPLE)
-    install(FILES linpaint.desktop
+    install(FILES flatpak/io.github.jpsutton.SevenPaint.desktop
         DESTINATION share/applications
-        RENAME io.github.jpsutton.Linpaint.desktop
     )
-    install(FILES flatpak/io.github.jpsutton.Linpaint.metainfo.xml
+    install(FILES flatpak/io.github.jpsutton.SevenPaint.metainfo.xml
         DESTINATION share/metainfo
     )
-    install(FILES flatpak/io.github.jpsutton.Linpaint.svg
+    install(FILES flatpak/io.github.jpsutton.SevenPaint.svg
         DESTINATION share/icons/hicolor/scalable/apps
     )
 endif()
 
 # Windows/macOS: run windeployqt/macdeployqt through Qt's deploy script.
-linpaint_add_deploy_script(linpaint)
+sevenpaint_add_deploy_script(sevenpaint)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

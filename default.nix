@@ -1,7 +1,7 @@
 { pkgs ? import <nixpkgs> {} }:
 pkgs.stdenv.mkDerivation {
-  pname = "linpaint";
-  version = "7.0";
+  pname = "sevenpaint";
+  version = "7.0.0";
   # only files tracked by git, so local binaries/build dirs never leak in
   src = pkgs.lib.fileset.toSource {
     root = ./.;
