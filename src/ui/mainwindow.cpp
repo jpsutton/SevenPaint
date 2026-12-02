@@ -25,6 +25,7 @@
 #include "thumbnail.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
@@ -37,6 +38,7 @@
 #include <QFrame>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -44,6 +46,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QPainter>
 #include <QScreen>
 #include <QSlider>
 #include <QStandardPaths>
@@ -54,6 +57,16 @@
 #include <cmath>
 
 namespace lp {
+
+namespace {
+
+// "100%", "12.5%": no trailing ".0" like the original status bar.
+QString formatZoom(double zoom)
+{
+    return QLocale().toString(zoom * 100.0, 'g', 4) + QLatin1Char('%');
+}
+
+} // namespace
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -66,6 +79,9 @@ MainWindow::MainWindow(QWidget *parent)
     qApp->installEventFilter(this);
 
     loadSettings(*m_editor);
+    // Apply the saved theme before building widgets, so pixmap icons and
+    // glyphs are created for the right light/dark palette.
+    refreshTheme();
 
     m_clipboard = std::make_unique<QtClipboardPort>(QGuiApplication::clipboard());
     m_editor->setClipboard(m_clipboard.get());
@@ -82,7 +98,6 @@ MainWindow::MainWindow(QWidget *parent)
     connectEditor();
 
     newDocument();
-    refreshTheme();
 }
 
 MainWindow::~MainWindow() = default;
@@ -342,14 +357,21 @@ void MainWindow::buildQuickAccess()
     auto *qat = new QWidget(this);
     auto *layout = new QHBoxLayout(qat);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(1);
+    layout->setSpacing(0);
     for (ActionId id : { ActionId::Save, ActionId::Undo, ActionId::Redo }) {
-        auto *button = new QToolButton(qat);
+        RibbonButton *button = iconButton(m_actions->get(id)->text(), qat);
         button->setDefaultAction(m_actions->get(id));
-        button->setAutoRaise(true);
-        button->setIconSize(QSize(16, 16));
+        button->setFixedSize(22, 22);
         layout->addWidget(button);
     }
+    // "Customize Quick Access Toolbar" arrow of the original.
+    RibbonButton *customize = iconButton(QStringLiteral("Customize Quick Access Toolbar"), qat);
+    customize->setFixedSize(14, 22);
+    auto *customizeMenu = new QMenu(customize);
+    for (ActionId id : { ActionId::Save, ActionId::Undo, ActionId::Redo })
+        customizeMenu->addAction(m_actions->get(id));
+    customize->setDropDownMenu(customizeMenu);
+    layout->addWidget(customize);
     m_ribbon->setQuickAccess(qat);
 }
 
@@ -360,39 +382,52 @@ void MainWindow::buildRibbon()
     m_ribbon->addTabWidget(new HomeTab(m_editor.get(), m_actions.get(), m_ribbon));
 
     RibbonTab *view = m_ribbon->addTab(QStringLiteral("View"));
+    const bool darkIcons = palette().color(QPalette::Window).lightness() < 128;
+    auto large = [&](RibbonGroup *group, const QString &label, ActionId id, const char *iconName) {
+        RibbonButton *button = bigButton(label, group);
+        button->setDefaultAction(m_actions->get(id));
+        button->setIcon(icon(QString::fromLatin1(iconName), 32, darkIcons));
+        group->addWidget(button);
+        return button;
+    };
     RibbonGroup *zoom = view->addGroup(QStringLiteral("Zoom"));
-    QToolButton *zoomIn = smallButton(QStringLiteral("Zoom in"), zoom);
-    zoomIn->setDefaultAction(m_actions->get(ActionId::ZoomIn));
-    zoom->addWidget(zoomIn);
-    QToolButton *zoomOut = smallButton(QStringLiteral("Zoom out"), zoom);
-    zoomOut->setDefaultAction(m_actions->get(ActionId::ZoomOut));
-    zoom->addWidget(zoomOut);
+    large(zoom, QStringLiteral("Zoom\nin"), ActionId::ZoomIn, "zoom-in");
+    large(zoom, QStringLiteral("Zoom\nout"), ActionId::ZoomOut, "zoom-out");
+    large(zoom, QStringLiteral("100\n%"), ActionId::Zoom100, "zoom-100");
+
+    RibbonGroup *showHide = view->addGroup(QStringLiteral("Show or hide"));
+    auto *checks = new QVBoxLayout;
+    checks->setContentsMargins(4, 3, 4, 0);
+    checks->setSpacing(2);
+    for (ActionId id : { ActionId::ShowRulers, ActionId::ShowGrid, ActionId::ShowStatusBar }) {
+        QAction *action = m_actions->get(id);
+        auto *box = new QCheckBox(action->text(), showHide);
+        box->setFocusPolicy(Qt::NoFocus);
+        box->setChecked(action->isChecked());
+        connect(box, &QCheckBox::toggled, action, &QAction::setChecked);
+        connect(action, &QAction::toggled, box, &QCheckBox::setChecked);
+        checks->addWidget(box);
+    }
+    checks->addStretch(1);
+    showHide->addLayout(checks);
 
     RibbonGroup *display = view->addGroup(QStringLiteral("Display"));
-    QToolButton *rulers = smallButton(QStringLiteral("Rulers"), display);
-    rulers->setDefaultAction(m_actions->get(ActionId::ShowRulers));
-    display->addWidget(rulers);
-    QToolButton *grid = smallButton(QStringLiteral("Gridlines"), display);
-    grid->setDefaultAction(m_actions->get(ActionId::ShowGrid));
-    display->addWidget(grid);
-    QToolButton *status = smallButton(QStringLiteral("Status bar"), display);
-    status->setDefaultAction(m_actions->get(ActionId::ShowStatusBar));
-    display->addWidget(status);
+    large(display, QStringLiteral("Full\nscreen"), ActionId::FullScreen, "fullscreen");
+    large(display, QStringLiteral("Thumbnail"), ActionId::Thumbnail, "thumbnail");
 
-    RibbonGroup *screen = view->addGroup(QStringLiteral("Screen"));
-    QToolButton *full = smallButton(QStringLiteral("Full screen"), screen);
-    full->setDefaultAction(m_actions->get(ActionId::FullScreen));
-    screen->addWidget(full);
-    QToolButton *thumb = smallButton(QStringLiteral("Thumbnail"), screen);
-    thumb->setDefaultAction(m_actions->get(ActionId::Thumbnail));
-    screen->addWidget(thumb);
-
+    // Linux addition: light/dark theme selection.
     RibbonGroup *themeGroup = view->addGroup(QStringLiteral("Theme"));
+    auto *themes = new QVBoxLayout;
+    themes->setContentsMargins(0, 1, 0, 0);
+    themes->setSpacing(0);
     for (ActionId id : { ActionId::ThemeAuto, ActionId::ThemeLight, ActionId::ThemeDark }) {
-        QToolButton *button = smallButton(m_actions->get(id)->text(), themeGroup);
+        RibbonButton *button = smallButton(m_actions->get(id)->text(), themeGroup);
         button->setDefaultAction(m_actions->get(id));
-        themeGroup->addWidget(button);
+        button->setIcon(icon(QStringLiteral("opaque"), 16, darkIcons));
+        themes->addWidget(button);
     }
+    themes->addStretch(1);
+    themeGroup->addLayout(themes);
 
     auto *textTab = new TextTab(m_editor.get(), m_ribbon);
     m_ribbon->addTabWidget(textTab);
@@ -405,69 +440,110 @@ void MainWindow::buildRibbon()
 
     connect(m_editor.get(), &Editor::textEditingChanged, this, [this](bool active) {
         // While the text tool is editing, these keys belong to the tool.
-        for (ActionId id : { ActionId::SelectAll, ActionId::Copy, ActionId::Cut,
-                             ActionId::Paste, ActionId::DeleteSelection }) {
+        // Cut and Copy follow the selection state in the Home tab.
+        for (ActionId id : { ActionId::SelectAll, ActionId::Paste, ActionId::DeleteSelection }) {
             if (QAction *action = m_actions->get(id))
                 action->setEnabled(!active);
         }
     });
 
+    m_ribbon->setHelpAction(m_actions->get(ActionId::About));
     m_ribbon->setCurrentTab(0);
     buildQuickAccess();
 }
 
+namespace {
+
+// Small status-bar glyphs drawn like the original: move cross, circled
+// zoom buttons.
+QIcon statusGlyph(const QString &name, bool dark)
+{
+    const qreal dpr = 2.0;
+    QPixmap pm(QSize(16, 16) * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QColor ink = dark ? QColor(0xC8, 0xCE, 0xD6) : QColor(0x3A, 0x44, 0x52);
+    p.setPen(QPen(ink, 1.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (name == QLatin1String("move")) {
+        p.drawLine(QPointF(8, 2), QPointF(8, 14));
+        p.drawLine(QPointF(2, 8), QPointF(14, 8));
+        for (const QPolygonF &head : { QPolygonF({ QPointF(6, 4), QPointF(8, 2), QPointF(10, 4) }),
+                                       QPolygonF({ QPointF(6, 12), QPointF(8, 14), QPointF(10, 12) }),
+                                       QPolygonF({ QPointF(4, 6), QPointF(2, 8), QPointF(4, 10) }),
+                                       QPolygonF({ QPointF(12, 6), QPointF(14, 8), QPointF(12, 10) }) })
+            p.drawPolyline(head);
+    } else {
+        p.setBrush(dark ? QColor(0x30, 0x34, 0x3B) : Qt::white);
+        p.drawEllipse(QRectF(2, 2, 12, 12));
+        p.drawLine(QPointF(5, 8), QPointF(11, 8));
+        if (name == QLatin1String("plus"))
+            p.drawLine(QPointF(8, 5), QPointF(8, 11));
+    }
+    return QIcon(pm);
+}
+
+} // namespace
+
 void MainWindow::buildStatusBar()
 {
-    auto makeCell = [this](QLabel **label, const QString &iconName) -> QWidget * {
+    const bool dark = palette().color(QPalette::Window).lightness() < 128;
+    statusBar()->setSizeGripEnabled(true);
+    auto makeCell = [this](QLabel **label, const QIcon &glyph, int width) -> QWidget * {
         auto *cell = new QWidget(this);
+        cell->setFixedWidth(width);
         auto *layout = new QHBoxLayout(cell);
-        layout->setContentsMargins(4, 0, 4, 0);
-        layout->setSpacing(3);
-        if (!iconName.isEmpty()) {
-            auto *iconLabel = new QLabel(cell);
-            iconLabel->setPixmap(icon(iconName, 16).pixmap(16, 16));
-            layout->addWidget(iconLabel);
-        }
+        layout->setContentsMargins(6, 0, 4, 0);
+        layout->setSpacing(5);
+        auto *iconLabel = new QLabel(cell);
+        iconLabel->setPixmap(glyph.pixmap(16, 16));
+        layout->addWidget(iconLabel);
         *label = new QLabel(cell);
-        layout->addWidget(*label);
+        layout->addWidget(*label, 1);
         return cell;
     };
-    auto addSeparator = [this] {
+    auto separator = [this] {
         auto *line = new QFrame(this);
         line->setFrameShape(QFrame::VLine);
-        line->setFrameShadow(QFrame::Sunken);
-        statusBar()->addPermanentWidget(line);
+        line->setFrameShadow(QFrame::Plain);
+        line->setStyleSheet(QStringLiteral("color: rgba(128, 128, 128, 110);"));
+        line->setFixedHeight(16);
+        return line;
     };
 
-    m_statusPos = new QLabel(QStringLiteral("0, 0"), this);
-    statusBar()->addPermanentWidget(m_statusPos);
-    addSeparator();
-    statusBar()->addPermanentWidget(makeCell(&m_statusSel, QStringLiteral("select")));
-    addSeparator();
-    statusBar()->addPermanentWidget(makeCell(&m_statusSize, QStringLiteral("resize")));
-    addSeparator();
-    statusBar()->addPermanentWidget(makeCell(&m_statusFile, QStringLiteral("file")));
-    addSeparator();
-    m_statusZoom = new QLabel(QStringLiteral("100%"), this);
+    // Left-aligned fixed cells: position, selection size, image size, file size.
+    statusBar()->addWidget(makeCell(&m_statusPos, statusGlyph(QStringLiteral("move"), dark), 150));
+    statusBar()->addWidget(separator());
+    statusBar()->addWidget(makeCell(&m_statusSel, icon(QStringLiteral("select"), 16, dark), 150));
+    statusBar()->addWidget(separator());
+    statusBar()->addWidget(makeCell(&m_statusSize, icon(QStringLiteral("resize"), 16, dark), 160));
+    statusBar()->addWidget(separator());
+    statusBar()->addWidget(makeCell(&m_statusFile, icon(QStringLiteral("save"), 16, dark), 160));
+    statusBar()->addWidget(separator());
+    m_statusPos->clear();
 
+    m_statusZoom = new QLabel(QStringLiteral("100%"), this);
+    m_statusZoom->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_statusZoom->setMinimumWidth(44);
     auto *minus = new QToolButton(this);
-    minus->setText(QStringLiteral("−"));
+    minus->setIcon(statusGlyph(QStringLiteral("minus"), dark));
     minus->setAutoRaise(true);
+    minus->setToolTip(QStringLiteral("Zoom out"));
     m_zoomSlider = new QSlider(Qt::Horizontal, this);
     m_zoomSlider->setRange(-30, 30);
     m_zoomSlider->setPageStep(5);
-    m_zoomSlider->setFixedWidth(120);
+    m_zoomSlider->setFixedWidth(100);
     auto *plus = new QToolButton(this);
-    plus->setText(QStringLiteral("+"));
+    plus->setIcon(statusGlyph(QStringLiteral("plus"), dark));
     plus->setAutoRaise(true);
+    plus->setToolTip(QStringLiteral("Zoom in"));
     auto *zoomCell = new QWidget(this);
     auto *zoomLayout = new QHBoxLayout(zoomCell);
-    zoomLayout->setContentsMargins(4, 0, 4, 0);
-    zoomLayout->setSpacing(3);
-    auto *zoomIcon = new QLabel(zoomCell);
-    zoomIcon->setPixmap(icon(QStringLiteral("zoom"), 16).pixmap(16, 16));
-    zoomLayout->addWidget(zoomIcon);
+    zoomLayout->setContentsMargins(4, 0, 8, 0);
+    zoomLayout->setSpacing(2);
     zoomLayout->addWidget(m_statusZoom);
+    zoomLayout->addSpacing(6);
     zoomLayout->addWidget(minus);
     zoomLayout->addWidget(m_zoomSlider);
     zoomLayout->addWidget(plus);
@@ -493,12 +569,12 @@ void MainWindow::connectEditor()
     });
     connect(e, &Editor::contextMenuRequested, this, &MainWindow::showCanvasContextMenu);
     connect(m_canvas, &CanvasView::zoomChanged, this, [this](double zoom) {
-        m_statusZoom->setText(QStringLiteral("%1%").arg(zoom * 100.0, 0, 'f', 1));
+        m_statusZoom->setText(formatZoom(zoom));
         updateZoomSlider(zoom);
     });
     connect(m_canvas, &CanvasView::mouseMoved, this, [this](QPoint pos) {
         m_statusPos->setText(pos.x() < 0 ? QString()
-                                         : QStringLiteral("%1, %2").arg(pos.x()).arg(pos.y()));
+                                         : QStringLiteral("%1, %2px").arg(pos.x()).arg(pos.y()));
     });
 }
 
@@ -749,9 +825,11 @@ void MainWindow::updateTitle()
 void MainWindow::updateStatus()
 {
     const Document &doc = m_editor->document;
-    m_statusSize->setText(QStringLiteral("%1 x %2").arg(doc.width()).arg(doc.height()));
+    m_actions->get(ActionId::Undo)->setEnabled(m_editor->undoStack.undoCount() > 0);
+    m_actions->get(ActionId::Redo)->setEnabled(m_editor->undoStack.redoCount() > 0);
+    m_statusSize->setText(QStringLiteral("%1 \u00D7 %2px").arg(doc.width()).arg(doc.height()));
     if (m_editor->selection.active)
-        m_statusSel->setText(QStringLiteral("%1 x %2")
+        m_statusSel->setText(QStringLiteral("%1 \u00D7 %2px")
                                  .arg(m_editor->selection.rect.width())
                                  .arg(m_editor->selection.rect.height()));
     else
@@ -760,11 +838,10 @@ void MainWindow::updateStatus()
         m_statusFile->clear();
     } else {
         const QFileInfo info(doc.filename);
-        m_statusFile->setText(QStringLiteral("%1  %2")
-                                 .arg(info.fileName(),
-                                      QLocale().formattedDataSize(info.size())));
+        m_statusFile->setText(QStringLiteral("Size: %1")
+                                 .arg(QLocale().formattedDataSize(info.size())));
     }
-    m_statusZoom->setText(QStringLiteral("%1%").arg(m_canvas->zoom() * 100.0, 0, 'f', 1));
+    m_statusZoom->setText(formatZoom(m_canvas->zoom()));
 }
 
 void MainWindow::copySelection()

@@ -1,4 +1,7 @@
 #include "icons.h"
+
+#include <QGuiApplication>
+#include <QPalette>
 #include "theme.h"
 
 #include <QFont>
@@ -676,6 +679,30 @@ void drawBody(QPainter &p, IconId id, bool dark)
     }
 }
 
+// Greyed, half-transparent version used for disabled ribbon commands.
+QPixmap disabledPixmap(const QPixmap &source)
+{
+    QImage image = source.toImage().convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            const int g = qGray(line[x]);
+            const int lifted = 128 + g / 2;
+            line[x] = qRgba(lifted, lifted, lifted, qAlpha(line[x]) * 3 / 5);
+        }
+    }
+    QPixmap out = QPixmap::fromImage(image);
+    out.setDevicePixelRatio(source.devicePixelRatio());
+    return out;
+}
+
+// Icons follow the application palette when it is dark, so an icon created
+// before the theme is applied still gets the dark-mode lift.
+bool applicationIsDark()
+{
+    return QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
+}
+
 class IconEngine final : public QIconEngine {
 public:
     IconEngine(QString name, int size, bool dark)
@@ -685,29 +712,30 @@ public:
 
     QIconEngine *clone() const override { return new IconEngine(*this); }
 
-    void paint(QPainter *painter, const QRect &rect, QIcon::Mode, QIcon::State) override
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
     {
-        painter->save();
-        const int size = qMin(rect.width(), rect.height());
-        painter->translate(rect.topLeft());
-        drawIcon(*painter, m_name, size, m_dark);
-        painter->restore();
+        painter->drawPixmap(rect, scaledPixmap(rect.size(), mode, state, painter->device()
+                                                   ? painter->device()->devicePixelRatioF()
+                                                   : 1.0));
     }
 
-    QPixmap pixmap(const QSize &size, QIcon::Mode, QIcon::State) override
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
     {
-        const int edge = size.isEmpty() ? m_size : qMin(size.width(), size.height());
-        return iconPixmap(m_name, edge, m_dark, 1.0);
+        return scaledPixmap(size, mode, state, 1.0);
     }
 
     QPixmap scaledPixmap(const QSize &size, QIcon::Mode mode, QIcon::State state,
                         qreal scale) override
     {
-        Q_UNUSED(mode)
         Q_UNUSED(state)
         const int edge = size.isEmpty() ? m_size : qMin(size.width(), size.height());
-        return iconPixmap(m_name, edge, m_dark, scale);
+        QPixmap pm = iconPixmap(m_name, edge, effectiveDark(), scale);
+        if (mode == QIcon::Disabled)
+            pm = disabledPixmap(pm);
+        return pm;
     }
+
+    bool effectiveDark() const { return m_dark || applicationIsDark(); }
 
     QString key() const override
     {

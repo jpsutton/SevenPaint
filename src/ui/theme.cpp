@@ -154,7 +154,8 @@ void applyTheme(QApplication &app, ThemeMode mode)
 {
     s_mode = mode;
     loadBundledFonts();
-    app.setFont(QFont(uiFontFamily()));
+    // Paint uses Segoe UI 9 pt; QFont(family) alone would default to 12 pt.
+    app.setFont(QFont(uiFontFamily(), 9));
     app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 
     const UiPalette ui = uiPalette(mode);

@@ -28,6 +28,7 @@ CanvasView::CanvasView(Editor *editor, QWidget *parent)
     : QAbstractScrollArea(parent)
     , m_editor(editor)
 {
+    setFrameShape(QFrame::NoFrame);
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setAttribute(Qt::WA_InputMethodEnabled, true);

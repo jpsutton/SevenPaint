@@ -60,8 +60,10 @@ private slots:
     {
         const QString light = themeStyleSheet(false);
         const QString dark = themeStyleSheet(true);
-        QVERIFY(light.contains(QStringLiteral("#FCE4A8")));
-        QVERIFY(dark.contains(QStringLiteral("#5C4B1E")));
+        QVERIFY(light.contains(QStringLiteral("ribbonTabBar")));
+        QVERIFY(dark.contains(QStringLiteral("ribbonTabBar")));
+        QVERIFY(light.contains(QStringLiteral("#F0F0F0")));   // status bar
+        QVERIFY(dark.contains(QStringLiteral("#262A30")));
         QVERIFY(light != dark);
     }
 

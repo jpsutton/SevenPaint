@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QTimer>
 
 #include <cstring>
@@ -31,6 +32,7 @@ int main(int argc, char **argv)
     QGuiApplication::setDesktopFileName(QString::fromLatin1(lp::AppId));
 
     lp::loadBundledFonts();
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/app.svg")));
     lp::applyTheme(app, lp::ThemeMode::Auto);
 
     lp::MainWindow window;

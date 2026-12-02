@@ -12,6 +12,7 @@
         <file>fonts/Selawik-Semilight.ttf</file>
         <file>fonts/OFL-Carlito.txt</file>
         <file>fonts/OFL-Selawik.txt</file>
+        <file alias="app.svg">../flatpak/io.github.jpsutton.Linpaint.svg</file>
         <file>qss/light.qss</file>
         <file>qss/dark.qss</file>
     </qresource>

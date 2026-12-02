@@ -1,49 +1,39 @@
-/* linpaint ribbon theme: light. Colours carried over from the previous toolkit build. */
+/* linpaint: light theme, modelled on Paint in Windows 7. The ribbon body,
+   buttons and group captions are painted in code (src/ui/ribbon). */
 
-QTabBar {
-    background: #DFE9F5;
+QTabBar#ribbonTabBar::tab {
+    background: transparent;
+    color: #3C3C3C;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    padding: 3px 13px 4px 13px;
+    margin: 0px 1px 0px 1px;
 }
 
-QTabBar::tab {
-    padding: 2px 14px;
-}
-
-QWidget#ribbon {
+QTabBar#ribbonTabBar::tab:selected {
     background: #FFFFFF;
+    border-color: #DADBDC;
+    color: #1E1E1E;
 }
 
-QLabel#ribbonGroupCaption {
-    font-size: 0.85em;
-    color: #3B4F6B;
+QTabBar#ribbonTabBar::tab:hover:!selected {
+    background: #F2F7FD;
+    border-color: #E3EAF3;
 }
 
-QToolButton#fileButton,
-QPushButton#fileButton {
-    background: #1E5BB8;
-    color: white;
-    border-radius: 3px 3px 0 0;
-    padding: 2px 12px;
-}
-
-QToolButton#fileButton:checked,
-QPushButton#fileButton:checked {
-    background: #1E5BB8;
-    color: white;
-}
-
-QTabWidget::pane {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:1 #E8EFF8);
-}
-
-QTabBar::tab:selected {
-    background: #DFE9F5;
-}
-
-QToolButton:checked {
-    background: #FCE4A8;
+QFrame#shapeGallery {
+    background: #FFFFFF;
+    border: 1px solid #C6CCD4;
 }
 
 QStatusBar {
-    background: #DCE6F4;
-    border-top: 1px solid #A8B8D0;
+    background: #F0F0F0;
+    border-top: 1px solid #D7D7D7;
+    color: #262626;
+}
+
+QStatusBar::item {
+    border: none;
 }

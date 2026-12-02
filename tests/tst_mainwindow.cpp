@@ -10,6 +10,7 @@
 #include <QComboBox>
 #include <QFileInfo>
 #include <QSpinBox>
+#include <QTabBar>
 
 using namespace lp;
 
@@ -76,6 +77,13 @@ private slots:
         window.show();
         QTest::qWait(100);
         QVERIFY(window.grab().save(path));
+        if (auto *tabs = window.findChild<QTabBar *>(QStringLiteral("ribbonTabBar"))) {
+            tabs->setCurrentIndex(1);
+            QTest::qWait(50);
+            QString viewPath = path;
+            viewPath.replace(QStringLiteral(".png"), QStringLiteral("-view.png"));
+            QVERIFY(window.grab().save(viewPath));
+        }
     }
 
     void doubleClickDoesNotLeaveDragState()
