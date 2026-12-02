@@ -73,7 +73,9 @@ jobs:
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure
+        # On failure, run the failed tests again verbosely: ctest's summary
+        # hides a test that exits without output (a crash, an abort).
+        run: ctest --test-dir build --output-on-failure || { ctest --test-dir build --rerun-failed -VV; exit 1; }
       - name: Hash the self-test images
         run: python3 tests/hash_goldens.py build/tests/selftest-out > "golden-${{ matrix.job }}.txt"
       - uses: actions/upload-artifact@v7
@@ -162,7 +164,9 @@ jobs:
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure
+        # On failure, run the failed tests again verbosely: ctest's summary
+        # hides a test that exits without output (a crash, an abort).
+        run: ctest --test-dir build --output-on-failure || { ctest --test-dir build --rerun-failed -VV; exit 1; }
       - name: Hash the self-test images
         run: python tests/hash_goldens.py build/tests/selftest-out > golden-windows.txt
       - uses: actions/upload-artifact@v7
@@ -198,7 +202,9 @@ jobs:
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure
+        # On failure, run the failed tests again verbosely: ctest's summary
+        # hides a test that exits without output (a crash, an abort).
+        run: ctest --test-dir build --output-on-failure || { ctest --test-dir build --rerun-failed -VV; exit 1; }
       - name: Hash the self-test images
         run: python3 tests/hash_goldens.py build/tests/selftest-out > golden-macos.txt
       - uses: actions/upload-artifact@v7
