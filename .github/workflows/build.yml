@@ -174,10 +174,13 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           [ -f build/Testing/Temporary/LastTestsFailed.log ] || exit 0
-          cut -d: -f2 build/Testing/Temporary/LastTestsFailed.log | while read -r t; do
-            echo "=== $t"
+          cut -d: -f2 build/Testing/Temporary/LastTestsFailed.log | tr -d '\r' | while read -r t; do
             exe=$(find build -name "$t.exe" | head -n 1)
-            if [ -n "$exe" ]; then "$exe" -o "$t.txt,txt" || true; fi
+            [ -n "$exe" ] || continue
+            echo "=== $exe"
+            status=0
+            "$exe" -o "$t.txt,txt" -o -,txt || status=$?
+            echo "exit status $status"
             cat "$t.txt" || true
           done
       - name: Hash the self-test images
