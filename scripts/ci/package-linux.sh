@@ -31,12 +31,28 @@ export QMAKE=$QT_ROOT_DIR/bin/qmake
 # svg: the SVG icon engine and image plugin, which nothing links directly. The
 # image format plugins (including TIFF and WebP from qtimageformats) come with Gui.
 export EXTRA_QT_MODULES="svg"
-# Native Wayland when the Qt install has it; otherwise Qt falls back to X11 (XWayland).
-if [[ -f $QT_ROOT_DIR/plugins/platforms/libqwayland-generic.so ]]; then
-  export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so"
+# Platform plugins besides xcb: native Wayland (libqwayland.so from Qt 6.10 on,
+# libqwayland-generic/-egl.so before), and offscreen, which --convert uses.
+# waylandcompositor makes the Qt plugin also deploy the Wayland shell, decoration
+# and graphics integration plugins the Wayland platform plugin loads.
+platforms=()
+for plugin in libqwayland.so libqwayland-generic.so libqwayland-egl.so libqoffscreen.so; do
+  [[ -f $QT_ROOT_DIR/plugins/platforms/$plugin ]] && platforms+=("$plugin")
+done
+EXTRA_PLATFORM_PLUGINS=$(IFS=';'; echo "${platforms[*]}")
+export EXTRA_PLATFORM_PLUGINS
+if [[ $EXTRA_PLATFORM_PLUGINS == *wayland* ]]; then
+  EXTRA_QT_MODULES="$EXTRA_QT_MODULES;waylandcompositor"
 fi
 export LDAI_OUTPUT=$out/sevenpaint-$version-$arch.AppImage
 
 linuxdeploy --appdir "$appdir" --plugin qt --output appimage
 find "$appdir" -path '*/plugins/*' -name '*.so' | sed "s|$appdir/||" | sort
+for plugin in libqxcb.so libqoffscreen.so; do
+  [[ -f $appdir/usr/plugins/platforms/$plugin ]] || { echo "the AppImage has no $plugin" >&2; exit 1; }
+done
+if [[ $EXTRA_PLATFORM_PLUGINS == *wayland* ]] && ! compgen -G "$appdir/usr/plugins/wayland-shell-integration/*.so" >/dev/null; then
+  echo "the AppImage has the Wayland platform plugin but no shell integration" >&2
+  exit 1
+fi
 ls -la "$out"
