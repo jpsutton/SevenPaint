@@ -33,6 +33,6 @@ endforeach()
 if(TARGET sevenpaint)
     add_test(NAME app_selftest COMMAND $<TARGET_FILE:sevenpaint>)
     set_tests_properties(app_selftest PROPERTIES
-        ENVIRONMENT "${SEVENPAINT_TEST_ENV};SEVENPAINT_SELFTEST=${CMAKE_CURRENT_BINARY_DIR}/selftest-out"
+        ENVIRONMENT "${SEVENPAINT_TEST_ENV};SEVENPAINT_SELFTEST=${CMAKE_CURRENT_BINARY_DIR}/selftest-out;SEVENPAINT_SELFTEST_START=${CMAKE_CURRENT_SOURCE_DIR}/golden/legacy/selftest/00-pattern.png"
     )
 endif()
