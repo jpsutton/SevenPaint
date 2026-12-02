@@ -9,7 +9,7 @@ QTabBar::tab {
 }
 
 QWidget#ribbon {
-    background: #DFE9F5;
+    background: #FFFFFF;
 }
 
 QLabel#ribbonGroupCaption {

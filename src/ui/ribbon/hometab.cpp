@@ -37,6 +37,21 @@ QToolButton *makeButton(const QString &iconName, const QString &text, bool big,
     return button;
 }
 
+QPixmap shapePixmap(ShapeKind kind, int size)
+{
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QPainterPath path = mappedPath(unitShapePath(kind),
+                                         QPointF(3, 3),
+                                         QPointF(size - 3, size - 3));
+    painter.setPen(QPen(QColor(0x30, 0x50, 0x80), 1));
+    painter.setBrush(QColor(0x9E, 0xC4, 0xEA));
+    painter.drawPath(path);
+    return pixmap;
+}
+
 } // namespace
 
 HomeTab::HomeTab(Editor *editor, Actions *actions, QWidget *parent)
@@ -123,22 +138,49 @@ HomeTab::HomeTab(Editor *editor, Actions *actions, QWidget *parent)
     brushButton->setPopupMode(QToolButton::InstantPopup);
     brushes->addWidget(brushButton);
 
-    // Shapes
+    // Shapes: the gallery is inline, like the original ribbon.
     RibbonGroup *shapes = addGroup(QStringLiteral("Shapes"));
-    QToolButton *shapeButton = makeButton(QStringLiteral("shape"), QString(), true, shapes);
-    shapeButton->setMenu(shapeMenu());
-    shapeButton->setPopupMode(QToolButton::InstantPopup);
-    shapes->addWidget(shapeButton);
+    auto *shapeArea = new QWidget(shapes);
+    auto *shapeLayout = new QHBoxLayout(shapeArea);
+    shapeLayout->setContentsMargins(0, 0, 0, 0);
+    shapeLayout->setSpacing(2);
+    auto *shapeGridWidget = new QWidget(shapeArea);
+    auto *shapeGrid = new QGridLayout(shapeGridWidget);
+    shapeGrid->setContentsMargins(0, 0, 0, 0);
+    shapeGrid->setSpacing(1);
+    for (int i = 0; i < shapeCount; ++i) {
+        const auto kind = ShapeKind(i);
+        auto *button = new QToolButton(shapeGridWidget);
+        button->setCheckable(true);
+        button->setAutoRaise(true);
+        button->setIcon(QIcon(shapePixmap(kind, 24)));
+        button->setIconSize(QSize(24, 24));
+        button->setFixedSize(25, 25);
+        button->setToolTip(QString::fromLatin1(shapeName(kind)));
+        connect(button, &QToolButton::clicked, this, [this, kind] {
+            m_editor->state.shapeKind = kind;
+            m_editor->tools().select(ToolId::Shape);
+            m_editor->tools().settingsChanged();
+            m_editor->notifyUiState();
+        });
+        shapeGrid->addWidget(button, i / 8, i % 8);
+        m_shapeButtons.append(button);
+    }
+    shapeLayout->addWidget(shapeGridWidget);
 
+    auto *mediaColumn = new QVBoxLayout;
+    mediaColumn->setContentsMargins(0, 0, 0, 0);
+    mediaColumn->setSpacing(1);
     QToolButton *outlineButton = makeButton(QStringLiteral("outline"), QStringLiteral("Outline"), false, shapes);
     outlineButton->setMenu(mediaMenu(false));
     outlineButton->setPopupMode(QToolButton::InstantPopup);
-    shapes->addWidget(outlineButton);
-
+    mediaColumn->addWidget(outlineButton);
     QToolButton *fillButton = makeButton(QStringLiteral("shapefill"), QStringLiteral("Fill"), false, shapes);
     fillButton->setMenu(mediaMenu(true));
     fillButton->setPopupMode(QToolButton::InstantPopup);
-    shapes->addWidget(fillButton);
+    mediaColumn->addWidget(fillButton);
+    shapeLayout->addLayout(mediaColumn);
+    shapes->addWidget(shapeArea);
 
     // Size
     RibbonGroup *stroke = addGroup(QStringLiteral("Size"));
@@ -333,6 +375,8 @@ void HomeTab::sync()
 {
     for (auto it = m_toolButtons.cbegin(); it != m_toolButtons.cend(); ++it)
         it.value()->setChecked(int(m_editor->state.tool) == it.key());
+    for (int i = 0; i < m_shapeButtons.size(); ++i)
+        m_shapeButtons[i]->setChecked(int(m_editor->state.shapeKind) == i);
     if (m_color1)
         m_color1->setStyleSheet(colorStyle(m_editor->state.color1.toQColor()));
     if (m_color2)

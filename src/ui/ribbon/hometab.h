@@ -36,6 +36,7 @@ private:
     Editor *m_editor = nullptr;
     Actions *m_actions = nullptr;
     QHash<int, QToolButton *> m_toolButtons;
+    QList<QToolButton *> m_shapeButtons;
     QToolButton *m_color1 = nullptr;
     QToolButton *m_color2 = nullptr;
     QList<QToolButton *> m_paletteButtons;
