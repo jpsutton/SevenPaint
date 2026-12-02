@@ -4,11 +4,13 @@
 #include "ui/canvasview.h"
 #include "ui/dialogs/properties.h"
 #include "ui/mainwindow.h"
+#include "ui/titlebar.h"
 
 #include <QtTest>
 
 #include <QComboBox>
 #include <QFileInfo>
+#include <QLabel>
 #include <QSpinBox>
 #include <QTabBar>
 
@@ -65,6 +67,38 @@ private slots:
         QCOMPARE(canvas->zoom(), 8.0);
         canvas->setZoom(0.001);
         QCOMPARE(canvas->zoom(), 0.125);
+    }
+
+    void customTitleBar()
+    {
+        qunsetenv("LINPAINT_NATIVE_DECORATIONS");
+        MainWindow window;
+        QVERIFY(window.windowFlags() & Qt::FramelessWindowHint);
+        auto *bar = window.findChild<TitleBar *>();
+        QVERIFY(bar);
+        QVERIFY(bar->customDecorations());
+        const auto buttons = bar->findChildren<CaptionButton *>();
+        QCOMPARE(buttons.size(), 3);
+        window.setWindowTitle(QStringLiteral("x.png - Paint"));
+        auto *title = bar->findChild<QLabel *>();
+        QVERIFY(title);
+        bool found = false;
+        for (QLabel *label : bar->findChildren<QLabel *>())
+            found = found || label->text() == QStringLiteral("x.png - Paint");
+        QVERIFY(found);
+    }
+
+    void nativeDecorationsFallback()
+    {
+        qputenv("LINPAINT_NATIVE_DECORATIONS", "1");
+        MainWindow window;
+        qunsetenv("LINPAINT_NATIVE_DECORATIONS");
+        QVERIFY(!(window.windowFlags() & Qt::FramelessWindowHint));
+        auto *bar = window.findChild<TitleBar *>();
+        QVERIFY(bar);
+        QVERIFY(!bar->customDecorations());
+        for (CaptionButton *button : bar->findChildren<CaptionButton *>())
+            QVERIFY(button->isHidden());
     }
 
     void screenshotForComparison()

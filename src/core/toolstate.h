@@ -43,6 +43,7 @@ struct ToolState {
     double zoom = 1.0;
     bool showRulers = false;
     bool showGrid = false;
+    bool customTitleBar = true;
     bool showStatus = true;
     ThemeMode themeMode = ThemeMode::Auto;
     int bmpWidth = 0;   // last window/canvas size (0 = unset)

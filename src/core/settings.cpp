@@ -136,6 +136,7 @@ Settings readSettings(const QString &path)
     out.showRulers = s.value(QStringLiteral("ShowRulers"), out.showRulers).toBool();
     out.showStatus = s.value(QStringLiteral("ShowStatusBar"), out.showStatus).toBool();
     out.showGrid = s.value(QStringLiteral("ShowGrid"), out.showGrid).toBool();
+    out.customTitleBar = s.value(QStringLiteral("CustomTitleBar"), out.customTitleBar).toBool();
     out.theme = themeFromString(s.value(QStringLiteral("Theme")).toString());
     const int bmpWidth = s.value(QStringLiteral("BMPWidth"), 0).toInt();
     const int bmpHeight = s.value(QStringLiteral("BMPHeight"), 0).toInt();
@@ -186,6 +187,7 @@ void writeSettings(const Settings &settings, const QString &path)
     s.setValue(QStringLiteral("ShowRulers"), settings.showRulers);
     s.setValue(QStringLiteral("ShowStatusBar"), settings.showStatus);
     s.setValue(QStringLiteral("ShowGrid"), settings.showGrid);
+    s.setValue(QStringLiteral("CustomTitleBar"), settings.customTitleBar);
     s.setValue(QStringLiteral("Theme"), themeToString(settings.theme));
     s.setValue(QStringLiteral("BMPWidth"), settings.bmpWidth);
     s.setValue(QStringLiteral("BMPHeight"), settings.bmpHeight);
@@ -218,6 +220,7 @@ void loadSettings(Editor &editor, const QString &path)
     state.showRulers = settings.showRulers;
     state.showStatus = settings.showStatus;
     state.showGrid = settings.showGrid;
+    state.customTitleBar = settings.customTitleBar;
     state.themeMode = settings.theme;
     state.bmpWidth = settings.bmpWidth;
     state.bmpHeight = settings.bmpHeight;
@@ -239,6 +242,7 @@ void saveSettings(const Editor &editor, const QString &path)
     settings.showRulers = state.showRulers;
     settings.showStatus = state.showStatus;
     settings.showGrid = state.showGrid;
+    settings.customTitleBar = state.customTitleBar;
     settings.theme = state.themeMode;
     settings.bmpWidth = state.bmpWidth > 0 ? state.bmpWidth : editor.document.width();
     settings.bmpHeight = state.bmpHeight > 0 ? state.bmpHeight : editor.document.height();

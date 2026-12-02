@@ -23,6 +23,7 @@
 #include "ribbon/texttab.h"
 #include "theme.h"
 #include "thumbnail.h"
+#include "titlebar.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -46,6 +47,8 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QMouseEvent>
+#include <QWindow>
 #include <QPainter>
 #include <QScreen>
 #include <QSlider>
@@ -82,6 +85,15 @@ MainWindow::MainWindow(QWidget *parent)
     // Apply the saved theme before building widgets, so pixmap icons and
     // glyphs are created for the right light/dark palette.
     refreshTheme();
+
+    // Client-side decorations: Paint's own title bar and a thin border. The
+    // window manager still moves, resizes and snaps the window.
+    m_customFrame = m_editor->state.customTitleBar
+        && qEnvironmentVariableIsEmpty("LINPAINT_NATIVE_DECORATIONS");
+    if (m_customFrame) {
+        setWindowFlag(Qt::FramelessWindowHint, true);
+        updateFrameMargins();
+    }
 
     m_clipboard = std::make_unique<QtClipboardPort>(QGuiApplication::clipboard());
     m_editor->setClipboard(m_clipboard.get());
@@ -372,7 +384,7 @@ void MainWindow::buildQuickAccess()
         customizeMenu->addAction(m_actions->get(id));
     customize->setDropDownMenu(customizeMenu);
     layout->addWidget(customize);
-    m_ribbon->setQuickAccess(qat);
+    m_ribbon->setQuickAccess(new TitleBar(this, qat, m_customFrame));
 }
 
 void MainWindow::buildRibbon()
@@ -776,8 +788,95 @@ bool MainWindow::confirmDiscard()
     return true;
 }
 
+Qt::Edges MainWindow::resizeEdgesAt(const QPoint &globalPos) const
+{
+    Qt::Edges edges;
+    if (!m_customFrame || isMaximized() || isFullScreen())
+        return edges;
+    const QPoint pos = mapFromGlobal(globalPos);
+    constexpr int grip = 5;
+    if (pos.x() < grip)
+        edges |= Qt::LeftEdge;
+    if (pos.x() >= width() - grip)
+        edges |= Qt::RightEdge;
+    if (pos.y() < grip)
+        edges |= Qt::TopEdge;
+    if (pos.y() >= height() - grip)
+        edges |= Qt::BottomEdge;
+    return edges;
+}
+
+void MainWindow::updateFrameMargins()
+{
+    const bool border = m_customFrame && !isMaximized() && !isFullScreen();
+    setContentsMargins(border ? 1 : 0, border ? 1 : 0, border ? 1 : 0, border ? 1 : 0);
+    update();
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange || event->type() == QEvent::ActivationChange)
+        updateFrameMargins();
+}
+
+void MainWindow::paintEvent(QPaintEvent *event)
+{
+    QMainWindow::paintEvent(event);
+    if (!m_customFrame || isMaximized() || isFullScreen())
+        return;
+    QPainter p(this);
+    const bool dark = palette().color(QPalette::Window).lightness() < 128;
+    QColor border = dark ? QColor(0x45, 0x4B, 0x55) : QColor(0x9D, 0xA3, 0xAA);
+    if (!isActiveWindow())
+        border = dark ? QColor(0x3A, 0x3F, 0x47) : QColor(0xC4, 0xC7, 0xCB);
+    p.setPen(border);
+    p.drawRect(rect().adjusted(0, 0, -1, -1));
+}
+
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    // Borderless window: resize from a thin band along the edges. The band
+    // overlaps child widgets, so it is handled here before they see the event.
+    if (m_customFrame) {
+        // The application filter also sees events sent to the QWindow, which
+        // gets every mouse move, even over widgets without mouse tracking.
+        const bool ours = windowHandle() && watched == windowHandle();
+        if (ours && (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress)) {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            const Qt::Edges edges = mouse->buttons() == Qt::NoButton
+                    || event->type() == QEvent::MouseButtonPress
+                ? resizeEdgesAt(mouse->globalPosition().toPoint())
+                : Qt::Edges();
+            if (event->type() == QEvent::MouseButtonPress && edges
+                && mouse->button() == Qt::LeftButton && windowHandle()
+                && windowHandle()->startSystemResize(edges)) {
+                return true;
+            }
+            if (event->type() == QEvent::MouseMove && mouse->buttons() == Qt::NoButton
+                && edges != m_cursorEdges) {
+                if (m_cursorEdges)
+                    QGuiApplication::restoreOverrideCursor();
+                m_cursorEdges = edges;
+                if (edges) {
+                    Qt::CursorShape shape = Qt::SizeAllCursor;
+                    if (edges == (Qt::LeftEdge | Qt::TopEdge) || edges == (Qt::RightEdge | Qt::BottomEdge))
+                        shape = Qt::SizeFDiagCursor;
+                    else if (edges == (Qt::RightEdge | Qt::TopEdge) || edges == (Qt::LeftEdge | Qt::BottomEdge))
+                        shape = Qt::SizeBDiagCursor;
+                    else if (edges & (Qt::LeftEdge | Qt::RightEdge))
+                        shape = Qt::SizeHorCursor;
+                    else
+                        shape = Qt::SizeVerCursor;
+                    QGuiApplication::setOverrideCursor(shape);
+                }
+            }
+        } else if (ours && event->type() == QEvent::Leave && m_cursorEdges) {
+            QGuiApplication::restoreOverrideCursor();
+            m_cursorEdges = Qt::Edges();
+        }
+    }
+
     // While a line edit has focus, let it keep every key: no ribbon shortcut
     // should steal typing or editing keys from the font/size fields.
     if (event->type() == QEvent::ShortcutOverride

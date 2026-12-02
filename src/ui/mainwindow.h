@@ -35,6 +35,8 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+    void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
@@ -79,6 +81,10 @@ private:
     ThumbnailWindow *m_thumbnail = nullptr;
     FullScreenView *m_fullscreen = nullptr;
     bool m_updatingZoom = false;
+    bool m_customFrame = false;       // client-side decorations
+    Qt::Edges m_cursorEdges;          // edges whose resize cursor is shown
+    Qt::Edges resizeEdgesAt(const QPoint &globalPos) const;
+    void updateFrameMargins();
 };
 
 } // namespace lp

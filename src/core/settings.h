@@ -13,6 +13,7 @@ struct Settings {
     bool showRulers = false;
     bool showStatus = true;
     bool showGrid = false;
+    bool customTitleBar = true;   // draw Paint's own title bar (CSD)
     int bmpWidth = 0;
     int bmpHeight = 0;
     ThemeMode theme = ThemeMode::Auto;

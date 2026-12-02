@@ -169,6 +169,7 @@ submitting:
 - **Text:** font, size, Bold/Italic/Underline/Strikethrough, opaque or transparent background. Selection, caret navigation, and clipboard work inside the box.
 - **View:** Zoom in/out/100%, zoom slider, Ctrl+wheel; Rulers; Gridlines; Status bar (cursor position, selection size, image size, file size); Full screen; Thumbnail window.
 - **Theme (Linux addition):** View → Theme → Auto / Light / Dark. Auto follows the desktop, live, through `QStyleHints::colorScheme` and the Settings portal `color-scheme` key. Light and Dark force the matching scheme. The choice is saved as `Theme=` in `settings.ini`.
+- **Title bar:** Paint draws its own title bar like the original (app icon, quick access toolbar, title, minimize/maximize/close). The desktop still moves, resizes and snaps the window. To use the desktop's native frame instead, set `CustomTitleBar=false` under `[View]` in `settings.ini`, or start with `LINPAINT_NATIVE_DECORATIONS=1`.
 - **File:** New, Open, Save, Save as (PNG, JPEG, 24-bit/256/16-colour/monochrome BMP, GIF, TIFF), Print, Page setup, Print preview, Set as desktop background (Fill/Tile/Centre, through GNOME `gsettings`), Properties (units in/cm/px, black-and-white conversion, Default), Recent pictures, drag-and-drop open, save-changes prompt.
 - **Canvas:** resize by dragging the edge handles; 50-level undo/redo.
 - **Shortcuts:** Ctrl+N/O/S/P/Z/Y/X/C/V/A/E/W/R/G, Ctrl+Shift+X, F11, F12, Ctrl+PgUp/PgDn, Ctrl +/−, Delete, Esc.

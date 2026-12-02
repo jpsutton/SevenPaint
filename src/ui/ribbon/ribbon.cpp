@@ -523,17 +523,10 @@ void Ribbon::setQuickAccess(QWidget *widget)
 {
     if (!widget)
         return;
-    auto *row = new QWidget(this);
-    row->setObjectName(QStringLiteral("quickAccessRow"));
-    auto *layout = new QHBoxLayout(row);
-    layout->setContentsMargins(5, 2, 4, 1);
-    layout->setSpacing(4);
-    auto *appIcon = new QLabel(row);
-    appIcon->setPixmap(QIcon(QStringLiteral(":/app.svg")).pixmap(16, 16));
-    layout->addWidget(appIcon);
-    layout->addWidget(widget);
-    layout->addStretch(1);
-    m_layout->insertWidget(0, row);
+    // The title bar (app icon, quick access toolbar, caption buttons) sits
+    // above the tab row, as in the original.
+    widget->setParent(this);
+    m_layout->insertWidget(0, widget);
 }
 
 void Ribbon::setHelpAction(QAction *action)
