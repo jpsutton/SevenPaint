@@ -1,5 +1,16 @@
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+# The tests run on the offscreen platform. On Windows and macOS its font
+# database only looks in Qt's own lib/fonts, which Qt no longer ships, so text
+# would not be drawn at all; point it at the system fonts.
+set(SEVENPAINT_TEST_ENV "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" _sevenpaint_fonts)
+    list(APPEND SEVENPAINT_TEST_ENV "QT_QPA_FONTDIR=${_sevenpaint_fonts}")
+elseif(APPLE)
+    list(APPEND SEVENPAINT_TEST_ENV "QT_QPA_FONTDIR=/System/Library/Fonts")
+endif()
+
 file(GLOB SEVENPAINT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tst_*.cpp")
 
 foreach(test_source ${SEVENPAINT_TEST_SOURCES})
@@ -16,14 +27,12 @@ foreach(test_source ${SEVENPAINT_TEST_SOURCES})
         target_link_libraries(${test_name} PRIVATE sevenpaint_core Qt6::Test)
     endif()
     add_test(NAME ${test_name} COMMAND ${test_name})
-    set_tests_properties(${test_name} PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-    )
+    set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "${SEVENPAINT_TEST_ENV}")
 endforeach()
 
 if(TARGET sevenpaint)
     add_test(NAME app_selftest COMMAND $<TARGET_FILE:sevenpaint>)
     set_tests_properties(app_selftest PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;SEVENPAINT_SELFTEST=${CMAKE_CURRENT_BINARY_DIR}/selftest-out"
+        ENVIRONMENT "${SEVENPAINT_TEST_ENV};SEVENPAINT_SELFTEST=${CMAKE_CURRENT_BINARY_DIR}/selftest-out"
     )
 endif()
