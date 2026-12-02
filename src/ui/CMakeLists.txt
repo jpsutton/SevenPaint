@@ -1,6 +1,9 @@
 file(GLOB_RECURSE SEVENPAINT_UI_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
+# An in-source build (flatpak-builder's default) puts AUTOMOC output under the
+# source tree; compiling it again would define every moc symbol twice.
+list(FILTER SEVENPAINT_UI_SOURCES EXCLUDE REGEX "_autogen/")
 
 qt_add_library(sevenpaint_ui STATIC ${SEVENPAINT_UI_SOURCES})
 

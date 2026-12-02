@@ -17,6 +17,13 @@ endif()
 
 qt_standard_project_setup()
 
+# No fused multiply-add contraction: GCC and Clang contract a*b+c on ARM64 by
+# default, which rounds differently from x86-64 and moves pixels (the
+# airbrush, shape edges). Every platform must draw the same image.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-ffp-contract=off)
+endif()
+
 include(CTest)
 
 include(cmake/SevenPaintIcons.cmake)

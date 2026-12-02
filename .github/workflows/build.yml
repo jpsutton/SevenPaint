@@ -138,6 +138,10 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    env:
+      # aqtinstall (3.3.0) can't read the Windows layout Qt's online repository
+      # uses from 6.11 on; 6.10 is the newest it installs there.
+      QT_VERSION: 6.10.3
     timeout-minutes: 45
     defaults:
       run:
