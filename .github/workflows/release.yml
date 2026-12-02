@@ -14,6 +14,8 @@
 # The x86_64 AppImage and the Arch package are required; everything else is best
 # effort: if it didn't build or can't be signed, the release goes out without it.
 #
+# A docs-only merge (build.yml built nothing) releases nothing.
+#
 # Merge staging -> main pull requests with "Create a merge commit": the PR's head is
 # then the merge commit's second parent, which is what this looks up.
 #
@@ -50,6 +52,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       INPUT_RUN: ${{ github.event.inputs.run }}
     outputs:
+      release: ${{ steps.build.outputs.release }}
       run: ${{ steps.build.outputs.run }}
       version: ${{ steps.build.outputs.version }}
       dry_run: ${{ steps.build.outputs.dry_run }}
@@ -99,6 +102,14 @@ jobs:
             gh run view "$run" -R "$GITHUB_REPOSITORY" --json jobs \
               -q ".jobs[] | select(.name == \"$1\") | .conclusion"
           }
+          # A docs-only pull request builds nothing (build.yml's changes job), and
+          # there is nothing to release.
+          if [ "$(conclusion linux-appimage)" = skipped ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "Docs-only change: nothing to release" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
           # jpsutton/arch-repo fails to publish a release without the Arch package,
           # so it is required along with the x86_64 AppImage.
           for job in linux-appimage linux-arch; do
@@ -131,7 +142,7 @@ jobs:
 
   sign-macos:
     needs: prepare
-    if: needs.prepare.outputs.macos == 'true'
+    if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.macos == 'true'
     runs-on: macos-latest
     timeout-minutes: 20
     env:
@@ -155,7 +166,7 @@ jobs:
 
   sign-windows:
     needs: prepare
-    if: needs.prepare.outputs.windows == 'true'
+    if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.windows == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -182,7 +193,7 @@ jobs:
   publish:
     needs: [prepare, sign-macos, sign-windows]
     # The signing jobs are best effort: publish once prepare succeeded, whatever they did.
-    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

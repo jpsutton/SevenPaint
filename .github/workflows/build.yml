@@ -10,6 +10,8 @@
 # Every job that runs the tests also hashes the self-test images; `goldens` checks
 # that all platforms drew the same pixels (best effort too).
 #
+# A pull request that only touches docs builds nothing (see `changes`).
+#
 # Nothing is signed here. release.yml takes the artifacts of the final PR head,
 # signs them and publishes them without rebuilding. workflow_dispatch runs it on
 # any branch, for testing the build itself.
@@ -34,69 +36,62 @@ env:
   QT_VERSION: 6.12.1
 
 jobs:
+  # Whether the pull request changes anything besides docs (Markdown and docs/).
+  # A docs-only pull request skips every build; skipped jobs still report, which
+  # satisfies the required checks. A manual run always builds.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.files.outputs.source }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: scripts/ci/changes.sh
+
   # The oldest supported Ubuntu runner (24.04) sets the glibc the AppImage needs (2.39).
   linux-appimage:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - job: linux-appimage
-            runner: ubuntu-24.04
-            qt_arch: linux_gcc_64
-            artifact: sevenpaint-linux
-          - job: linux-appimage-arm64
-            runner: ubuntu-24.04-arm
-            qt_arch: linux_gcc_arm64
-            artifact: sevenpaint-linux-arm64
-    name: ${{ matrix.job }}
-    runs-on: ${{ matrix.runner }}
+    needs: changes
+    # Runs unless changes found docs only; if changes itself failed, this still runs.
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Build tools and the libraries Qt's X11 and Wayland plugins load
-        run: |
-          sudo apt-get update >/dev/null
-          sudo apt-get install -y --no-install-recommends ninja-build libgl-dev libegl1 \
-            libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
-            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
-            libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1 >/dev/null
-      - uses: jurplel/install-qt-action@v4
+      - uses: ./.github/actions/linux-appimage
         with:
-          version: ${{ env.QT_VERSION }}
-          arch: ${{ matrix.qt_arch }}
-          modules: qtimageformats
-          cache: true
-      - name: Build
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build
-      - name: Tests
-        env:
-          QT_QPA_PLATFORM: offscreen
-        # On failure, run the failed tests again verbosely: ctest's summary
-        # hides a test that exits without output (a crash, an abort).
-        run: ctest --test-dir build --output-on-failure || { ctest --test-dir build --rerun-failed -VV; exit 1; }
-      - name: Hash the self-test images
-        run: python3 tests/hash_goldens.py build/tests/selftest-out > "golden-${{ matrix.job }}.txt"
-      - uses: actions/upload-artifact@v7
+          qt-version: ${{ env.QT_VERSION }}
+          qt-arch: linux_gcc_64
+          name: linux-appimage
+          artifact: sevenpaint-linux
+
+  linux-appimage-arm64:
+    needs: changes
+    # Runs unless changes found docs only; if changes itself failed, this still runs.
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/linux-appimage
         with:
-          name: golden-${{ matrix.job }}
-          path: golden-${{ matrix.job }}.txt
-          retention-days: 14
-      - name: AppImage
-        run: scripts/ci/package-linux.sh build dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact }}
-          path: dist/*.AppImage
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
+          qt-version: ${{ env.QT_VERSION }}
+          qt-arch: linux_gcc_arm64
+          name: linux-appimage-arm64
+          artifact: sevenpaint-linux-arm64
 
   # The jpsutton pacman repository (jpsutton/arch-repo) republishes this package.
   # It builds (and runs the tests) against the current Arch libraries, so it needs
   # no Qt install step.
   linux-arch:
+    needs: changes
+    # Runs unless changes found docs only; if changes itself failed, this still runs.
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     timeout-minutes: 30
@@ -113,6 +108,9 @@ jobs:
           compression-level: 0
 
   flatpak:
+    needs: changes
+    # Runs unless changes found docs only; if changes itself failed, this still runs.
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container:
@@ -139,6 +137,9 @@ jobs:
           compression-level: 0
 
   windows:
+    needs: changes
+    # Runs unless changes found docs only; if changes itself failed, this still runs.
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
     runs-on: windows-latest
     env:
       # aqtinstall (3.3.0) can't read the Windows layout Qt's online repository
@@ -167,6 +168,18 @@ jobs:
         # On failure, run the failed tests again verbosely: ctest's summary
         # hides a test that exits without output (a crash, an abort).
         run: ctest --test-dir build --output-on-failure || { ctest --test-dir build --rerun-failed -VV; exit 1; }
+      - name: Failed tests' reports
+        if: failure()
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          [ -f build/Testing/Temporary/LastTestsFailed.log ] || exit 0
+          cut -d: -f2 build/Testing/Temporary/LastTestsFailed.log | while read -r t; do
+            echo "=== $t"
+            exe=$(find build -name "$t.exe" | head -n 1)
+            if [ -n "$exe" ]; then "$exe" -o "$t.txt,txt" || true; fi
+            cat "$t.txt" || true
+          done
       - name: Hash the self-test images
         run: python tests/hash_goldens.py build/tests/selftest-out > golden-windows.txt
       - uses: actions/upload-artifact@v7
@@ -186,6 +199,9 @@ jobs:
 
   # Apple silicon only. The deployment target is Qt's own minimum macOS.
   macos:
+    needs: changes
+    # Runs unless changes found docs only; if changes itself failed, this still runs.
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -225,8 +241,8 @@ jobs:
   # Every platform must draw the same pixels as Linux x86_64. Text is left out of
   # the hashes (font rasterisers differ); tests/hash_goldens.py has the details.
   goldens:
-    needs: [linux-appimage, windows, macos]
-    if: ${{ !cancelled() }}
+    needs: [changes, linux-appimage, linux-appimage-arm64, windows, macos]
+    if: ${{ !cancelled() && needs.changes.outputs.source != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v7
