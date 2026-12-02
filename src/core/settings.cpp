@@ -10,7 +10,7 @@
 
 namespace lp {
 
-static const char *kAppDir = "linpaint";
+static const char *kAppDir = "sevenpaint";
 
 static ThemeMode themeFromString(const QString &value)
 {
@@ -122,9 +122,20 @@ QString Settings::filePath()
         + QLatin1Char('/') + QLatin1String(kAppDir) + QStringLiteral("/settings.ini");
 }
 
+bool Settings::migrateLegacy()
+{
+    const QString path = filePath();
+    const QString legacy = legacyPath();
+    if (QFileInfo::exists(path) || !QFileInfo::exists(legacy))
+        return false;
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    return QFile::copy(legacy, path);
+}
+
 QString Settings::legacyPath()
 {
-    return QDir::homePath() + QStringLiteral("/.config/linpaint/settings.ini");
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+        + QStringLiteral("/linpaint/settings.ini");
 }
 
 Settings readSettings(const QString &path)

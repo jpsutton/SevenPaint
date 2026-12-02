@@ -1,18 +1,21 @@
-file(GLOB_RECURSE LINPAINT_CORE_SOURCES CONFIGURE_DEPENDS
+file(GLOB_RECURSE SEVENPAINT_CORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
 
-qt_add_library(linpaint_core STATIC ${LINPAINT_CORE_SOURCES})
+qt_add_library(sevenpaint_core STATIC ${SEVENPAINT_CORE_SOURCES})
 
-target_include_directories(linpaint_core PUBLIC
+target_include_directories(sevenpaint_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
 )
 
-target_link_libraries(linpaint_core PUBLIC Qt6::Gui)
+target_link_libraries(sevenpaint_core PUBLIC Qt6::Gui)
+
+# The one place the version is set is project() in the top-level CMakeLists.txt.
+target_compile_definitions(sevenpaint_core PUBLIC SEVENPAINT_VERSION="${PROJECT_VERSION}")
 
 if(MSVC)
-    target_compile_options(linpaint_core PRIVATE /W4)
+    target_compile_options(sevenpaint_core PRIVATE /W4)
 else()
-    target_compile_options(linpaint_core PRIVATE -Wall -Wextra)
+    target_compile_options(sevenpaint_core PRIVATE -Wall -Wextra)
 endif()

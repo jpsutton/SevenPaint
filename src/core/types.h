@@ -1,4 +1,4 @@
-// Core value types shared by every linpaint module.
+// Core value types shared by every sevenpaint module.
 #pragma once
 
 #include <QColor>

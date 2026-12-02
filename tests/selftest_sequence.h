@@ -2,7 +2,7 @@
 //
 // Ported from the legacy GTK self-test: it drives the real Editor and ToolManager
 // code paths with no window and no GTK types. The test in
-// tst_selftest_sequence.cpp and the LINPAINT_SELFTEST hook in the app both run
+// tst_selftest_sequence.cpp and the SEVENPAINT_SELFTEST hook in the app both run
 // it, so the sequence is exercised exactly as a user would exercise it.
 #pragma once
 

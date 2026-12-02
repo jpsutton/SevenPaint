@@ -1,4 +1,4 @@
-/* linpaint: light theme, modelled on Paint in Windows 7. The ribbon body,
+/* sevenpaint: light theme, modelled on Paint in Windows 7. The ribbon body,
    buttons and group captions are painted in code (src/ui/ribbon). */
 
 QTabBar#ribbonTabBar::tab {

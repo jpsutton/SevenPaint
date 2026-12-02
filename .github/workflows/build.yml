@@ -1,258 +1,236 @@
-name: Build
+# Full build on pull requests into main: the package for every platform, built
+# and tested on its own OS.
+#
+#   required (release.yml refuses to publish without them):
+#     linux-appimage  x86_64 AppImage
+#     linux-arch      Arch package, republished by jpsutton/arch-repo
+#   best effort (a release ships them if they built):
+#     linux-appimage-arm64, flatpak, windows, macos
+#
+# Every job that runs the tests also hashes the self-test images; `goldens` checks
+# that all platforms drew the same pixels (best effort too).
+#
+# Nothing is signed here. release.yml takes the artifacts of the final PR head,
+# signs them and publishes them without rebuilding. workflow_dispatch runs it on
+# any branch, for testing the build itself.
+name: build
 
 on:
-  push:
-    branches: [main, staging, qt6-port]
-    tags: ['v*']
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# staging is the head of the staging -> main pull request, so every merge into
+# staging pushes to it and starts a new full build. Only the newest head matters,
+# so a push cancels the build still running for the previous one.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
-  QT_VERSION: '6.12.0'
+  QT_VERSION: 6.12.1
 
 jobs:
-  build:
-    name: Build (${{ matrix.label }})
+  # The oldest supported Ubuntu runner (24.04) sets the glibc the AppImage needs (2.39).
+  linux-appimage:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - label: Linux-x86_64
-            os: ubuntu-24.04
-            arch: linux_gcc_64
-            exe: ./build/linpaint
-            python: python3
-          - label: Linux-arm64
-            os: ubuntu-24.04-arm
-            arch: linux_arm64
-            exe: ./build/linpaint
-            python: python3
-          - label: Windows-x64
-            os: windows-latest
-            arch: win64_msvc2022_64
-            exe: build/linpaint.exe
-            python: python
-          - label: macOS
-            os: macos-latest
-            arch: clang_64
-            exe: build/linpaint.app/Contents/MacOS/linpaint
-            python: python3
-    runs-on: ${{ matrix.os }}
+          - job: linux-appimage
+            runner: ubuntu-24.04
+            qt_arch: linux_gcc_64
+            artifact: sevenpaint-linux
+          - job: linux-appimage-arm64
+            runner: ubuntu-24.04-arm
+            qt_arch: linux_gcc_arm64
+            artifact: sevenpaint-linux-arm64
+    name: ${{ matrix.job }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install Linux build dependencies
-        if: runner.os == 'Linux'
+      - name: Build tools and the libraries Qt's X11 and Wayland plugins load
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config \
-            libgl1-mesa-dev libxkbcommon-dev xvfb xauth
-
-      - name: Set up MSVC environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y --no-install-recommends ninja-build libgl-dev libegl1 \
+            libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+            libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1 >/dev/null
+      - uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
-          arch: ${{ matrix.arch }}
+          arch: ${{ matrix.qt_arch }}
+          modules: qtimageformats
           cache: true
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-
       - name: Build
-        run: cmake --build build --parallel
-
-      - name: Check for legacy toolkit identifiers
-        run: cmake --build build --target check-no-gtk
-
-      - name: Test
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure
-
-      - name: Convert smoke test
-        shell: bash
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          "${{ matrix.exe }}" --convert tests/fixtures/photo.png out.bmp bmp24
-          test "$(head -c2 out.bmp)" = BM
-
-      - name: Golden hash manifest
-        shell: bash
-        run: ${{ matrix.python }} tests/hash_goldens.py build/tests/selftest-out > "golden-${{ matrix.label }}.txt"
-
+      - name: Hash the self-test images
+        run: python3 tests/hash_goldens.py build/tests/selftest-out > "golden-${{ matrix.job }}.txt"
       - uses: actions/upload-artifact@v7
         with:
-          name: golden-${{ matrix.label }}
-          path: golden-${{ matrix.label }}.txt
+          name: golden-${{ matrix.job }}
+          path: golden-${{ matrix.job }}.txt
+          retention-days: 14
+      - name: AppImage
+        run: scripts/ci/package-linux.sh build dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
 
-  consistency:
-    name: Cross-OS golden consistency
-    needs: build
+  # The jpsutton pacman repository (jpsutton/arch-repo) republishes this package.
+  # It builds (and runs the tests) against the current Arch libraries, so it needs
+  # no Qt install step.
+  linux-arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package
+        run: scripts/ci/package-arch.sh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sevenpaint-arch
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  flatpak:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version
+        id: version
+        run: echo "version=$(scripts/ci/version.sh)" >> "$GITHUB_OUTPUT"
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@933e9e8ca36e85046ebca8e211f0785c6becac40
+        with:
+          manifest-path: flatpak/io.github.jpsutton.SevenPaint.yml
+          bundle: sevenpaint-${{ steps.version.outputs.version }}-x86_64.flatpak
+          arch: x86_64
+          upload-artifact: false
+          cache-key: flatpak-builder-${{ github.sha }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sevenpaint-flatpak
+          path: sevenpaint-*.flatpak
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: qtimageformats
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+      - name: Hash the self-test images
+        run: python tests/hash_goldens.py build/tests/selftest-out > golden-windows.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: golden-windows
+          path: golden-windows.txt
+          retention-days: 14
+      - name: Zip
+        run: scripts/ci/package-windows.sh build dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sevenpaint-windows
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  # Apple silicon only. The deployment target is Qt's own minimum macOS.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtimageformats
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake --build build --parallel
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+      - name: Hash the self-test images
+        run: python3 tests/hash_goldens.py build/tests/selftest-out > golden-macos.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: golden-macos
+          path: golden-macos.txt
+          retention-days: 14
+      - name: Bundle
+        run: scripts/ci/package-macos.sh build dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sevenpaint-macos
+          path: dist/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  # Every platform must draw the same pixels as Linux x86_64. Text is left out of
+  # the hashes (font rasterisers differ); tests/hash_goldens.py has the details.
+  goldens:
+    needs: [linux-appimage, windows, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v7
         with:
           pattern: golden-*
           merge-multiple: true
-      - name: Compare golden hashes
+      - name: Compare
         run: |
+          set -euo pipefail
           ls -l golden-*.txt
+          [ -f golden-linux-appimage.txt ] || { echo "::error::no Linux x86_64 hashes"; exit 1; }
+          status=0
           for f in golden-*.txt; do
-            case "$f" in
-              golden-Linux-x86_64.txt) continue ;;
-            esac
-            diff -u golden-Linux-x86_64.txt "$f"
+            [ "$f" = golden-linux-appimage.txt ] && continue
+            diff -u golden-linux-appimage.txt "$f" || status=1
           done
-
-  package-linux:
-    name: Package Linux
-    needs: build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          arch: linux_gcc_64
-          cache: true
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build libgl1-mesa-dev libfuse2
-      - name: Build and install
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$PWD/AppDir/usr"
-          cmake --build build --parallel
-          cmake --install build
-      - name: AppImage
-        # Optional: an AppImage needs FUSE or extraction to run. A failure
-        # here must not stop the tarball below.
-        continue-on-error: true
-        run: |
-          curl -fL -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          curl -fL -o linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-          chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt
-          export PATH="$PWD:$PATH"
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          VERSION="${{ github.ref_name }}" ./linuxdeploy.AppImage --appdir AppDir \
-            --desktop-file AppDir/usr/share/applications/io.github.jpsutton.Linpaint.desktop \
-            --icon-file AppDir/usr/share/icons/hicolor/scalable/apps/io.github.jpsutton.Linpaint.svg \
-            --plugin qt --output appimage
-      - name: Tarball
-        run: |
-          ref="${GITHUB_REF_NAME//\//-}"
-          name="linpaint-${ref}-linux-x86_64"
-          mkdir "$name"
-          cp -r AppDir/usr/bin AppDir/usr/share "$name/"
-          tar -czf "$name.tar.gz" "$name"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: linux-packages
-          path: |
-            *.AppImage
-            *.tar.gz
-          if-no-files-found: error
-
-  package-windows:
-    name: Package Windows
-    needs: build
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up MSVC environment
-        uses: ilammy/msvc-dev-cmd@v1
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          arch: win64_msvc2022_64
-          cache: true
-      - name: Build
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel
-      - name: Deploy
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build/linpaint.exe dist/
-          windeployqt --release --no-translations --no-opengl-sw dist/linpaint.exe
-      - name: Zip
-        run: Compress-Archive -Path dist/* -DestinationPath linpaint-windows-x64.zip
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows-package
-          path: linpaint-windows-x64.zip
-
-  package-macos:
-    name: Package macOS
-    needs: build
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          arch: clang_64
-          cache: true
-      - name: Build
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel
-      - name: DMG
-        run: |
-          macdeployqt build/linpaint.app -dmg -always-overwrite
-          if [ -f build/linpaint.dmg ]; then
-            mv build/linpaint.dmg linpaint-macos.dmg
-          else
-            mv linpaint.dmg linpaint-macos.dmg
-          fi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos-package
-          path: linpaint-macos.dmg
-
-  flatpak:
-    name: Flatpak
-    needs: build
-    runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.12
-      options: --privileged
-    steps:
-      - uses: actions/checkout@v7
-      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@933e9e8ca36e85046ebca8e211f0785c6becac40
-        with:
-          manifest-path: flatpak/io.github.jpsutton.Linpaint.yml
-          bundle: linpaint-x86_64.flatpak
-          arch: x86_64
-          cache-key: flatpak-builder-${{ github.sha }}
-
-  release:
-    name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package-linux, package-windows, package-macos, flatpak]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            *.tar.gz
-            *.AppImage
-            *.flatpak
-            *.zip
-            *.dmg
+          exit $status

@@ -1,6 +1,6 @@
 #include <windows.h>
 
-IDI_ICON1 ICON "linpaint.ico"
+IDI_ICON1 ICON "sevenpaint.ico"
 
 VS_VERSION_INFO VERSIONINFO
     FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
@@ -16,11 +16,11 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "jpsutton"
-            VALUE "FileDescription", "Paint"
+            VALUE "FileDescription", "SevenPaint"
             VALUE "FileVersion", "@PROJECT_VERSION@"
-            VALUE "InternalName", "linpaint"
-            VALUE "OriginalFilename", "linpaint.exe"
-            VALUE "ProductName", "Paint"
+            VALUE "InternalName", "SevenPaint"
+            VALUE "OriginalFilename", "SevenPaint.exe"
+            VALUE "ProductName", "SevenPaint"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

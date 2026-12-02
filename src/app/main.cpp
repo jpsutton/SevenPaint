@@ -1,4 +1,5 @@
 #include "core/appinfo.h"
+#include "core/settings.h"
 #include "core/io/convert.h"
 #include "ui/mainwindow.h"
 #include "ui/theme.h"
@@ -30,6 +31,7 @@ int main(int argc, char **argv)
     QCoreApplication::setApplicationName(QString::fromLatin1(lp::AppName));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(lp::AppVersion));
     QGuiApplication::setDesktopFileName(QString::fromLatin1(lp::AppId));
+    lp::Settings::migrateLegacy();
 
     lp::loadBundledFonts();
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/app.svg")));
@@ -40,9 +42,9 @@ int main(int argc, char **argv)
     if (argc > 1 && argv[1][0] != '-')
         window.openFile(QString::fromLocal8Bit(argv[1]));
 
-    // LINPAINT_SELFTEST=<dir>: after the window exists (and the event loop has
+    // SEVENPAINT_SELFTEST=<dir>: after the window exists (and the event loop has
     // settled), run the scripted sequence, write the PNGs, then quit.
-    const QByteArray selftestDir = qgetenv("LINPAINT_SELFTEST");
+    const QByteArray selftestDir = qgetenv("SEVENPAINT_SELFTEST");
     if (!selftestDir.isEmpty()) {
         const QString outDir = QString::fromLocal8Bit(selftestDir);
         QTimer::singleShot(500, &window, [&window, outDir] {

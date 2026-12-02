@@ -36,9 +36,9 @@ class TstPackaging : public QObject {
 private slots:
     void desktopAndMetainfoAgree()
     {
-        const QString desktopPath = QFINDTESTDATA("../linpaint.desktop");
+        const QString desktopPath = QFINDTESTDATA("../flatpak/io.github.jpsutton.SevenPaint.desktop");
         const QString metainfoPath =
-            QFINDTESTDATA("../flatpak/io.github.jpsutton.Linpaint.metainfo.xml");
+            QFINDTESTDATA("../flatpak/io.github.jpsutton.SevenPaint.metainfo.xml");
         QVERIFY(!desktopPath.isEmpty());
         QVERIFY(!metainfoPath.isEmpty());
 
@@ -55,13 +55,13 @@ private slots:
                  desktopValue(desktop, QStringLiteral("Name")));
 
         const QString exec = desktopValue(desktop, QStringLiteral("Exec"));
-        QCOMPARE(exec.section(QLatin1Char(' '), 0, 0), QStringLiteral("linpaint"));
+        QCOMPARE(exec.section(QLatin1Char(' '), 0, 0), QStringLiteral("sevenpaint"));
     }
 
     void iconFilesMatchAppId()
     {
-        const QString manifestPath = QFINDTESTDATA("../flatpak/io.github.jpsutton.Linpaint.yml");
-        const QString svgPath = QFINDTESTDATA("../flatpak/io.github.jpsutton.Linpaint.svg");
+        const QString manifestPath = QFINDTESTDATA("../flatpak/io.github.jpsutton.SevenPaint.yml");
+        const QString svgPath = QFINDTESTDATA("../flatpak/io.github.jpsutton.SevenPaint.svg");
         QVERIFY(!manifestPath.isEmpty());
         QVERIFY(!svgPath.isEmpty());
 
@@ -69,27 +69,27 @@ private slots:
         QVERIFY(!appId.isEmpty());
         const QByteArray manifest = readFile(manifestPath);
         QVERIFY(manifest.contains("app-id: " + appId.toUtf8()));
-        QVERIFY(manifest.contains("command: linpaint"));
+        QVERIFY(manifest.contains("command: sevenpaint"));
         QVERIFY(manifest.contains("runtime: org.kde.Platform"));
         QVERIFY(manifest.contains("buildsystem: cmake-ninja"));
     }
 
     void windowsIconResource()
     {
-        const QString icoPath = QFINDTESTDATA("../resources/linpaint.ico");
-        const QString rcPath = QFINDTESTDATA("../resources/linpaint.rc.in");
+        const QString icoPath = QFINDTESTDATA("../resources/sevenpaint.ico");
+        const QString rcPath = QFINDTESTDATA("../resources/sevenpaint.rc.in");
         QVERIFY(!icoPath.isEmpty());
         QVERIFY(!rcPath.isEmpty());
 
         const QByteArray ico = readFile(icoPath);
         QVERIFY(ico.size() > 6);
         QCOMPARE(ico.left(4), QByteArray("\x00\x00\x01\x00", 4));
-        QVERIFY(readFile(rcPath).contains("linpaint.ico"));
+        QVERIFY(readFile(rcPath).contains("sevenpaint.ico"));
     }
 
     void macosIconResource()
     {
-        const QString icnsPath = QFINDTESTDATA("../resources/linpaint.icns");
+        const QString icnsPath = QFINDTESTDATA("../resources/sevenpaint.icns");
         const QString plistPath = QFINDTESTDATA("../resources/Info.plist.in");
         QVERIFY(!icnsPath.isEmpty());
         QVERIFY(!plistPath.isEmpty());
@@ -110,11 +110,11 @@ private slots:
         const QString cmakePath = QFINDTESTDATA("../CMakeLists.txt");
         QVERIFY(!cmakePath.isEmpty());
         const QByteArray cmake = readFile(cmakePath);
-        QVERIFY(cmake.contains("io.github.jpsutton.Linpaint.desktop"));
-        QVERIFY(cmake.contains("flatpak/io.github.jpsutton.Linpaint.metainfo.xml"));
-        QVERIFY(cmake.contains("flatpak/io.github.jpsutton.Linpaint.svg"));
+        QVERIFY(cmake.contains("io.github.jpsutton.SevenPaint.desktop"));
+        QVERIFY(cmake.contains("flatpak/io.github.jpsutton.SevenPaint.metainfo.xml"));
+        QVERIFY(cmake.contains("flatpak/io.github.jpsutton.SevenPaint.svg"));
         QVERIFY(cmake.contains("qt_generate_deploy_app_script")
-                || cmake.contains("LinpaintDeploy.cmake"));
+                || cmake.contains("SevenPaintDeploy.cmake"));
     }
 };
 

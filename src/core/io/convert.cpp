@@ -26,7 +26,7 @@ int runConvert(int argc, char **argv)
     const QString fmt = argc >= 5 ? QString::fromLocal8Bit(argv[4]) : formatFromPath(out);
     QString error;
     if (!convertImage(QString::fromLocal8Bit(argv[2]), out, fmt, &error)) {
-        std::fprintf(stderr, "linpaint: %s\n",
+        std::fprintf(stderr, "sevenpaint: %s\n",
                      qPrintable(error.isEmpty() ? QStringLiteral("failed") : error));
         return 1;
     }

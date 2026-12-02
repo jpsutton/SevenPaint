@@ -1,4 +1,4 @@
-/* linpaint: dark theme (Linux addition). Same structure as light.qss. */
+/* sevenpaint: dark theme (Linux addition). Same structure as light.qss. */
 
 QTabBar#ribbonTabBar::tab {
     background: transparent;

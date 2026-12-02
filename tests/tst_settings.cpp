@@ -4,6 +4,8 @@
 #include <QtTest>
 
 #include <QFile>
+#include <QDir>
+#include <QFileInfo>
 #include <QTemporaryDir>
 
 using namespace lp;
@@ -11,6 +13,35 @@ using namespace lp;
 class TstSettings : public QObject {
     Q_OBJECT
 private slots:
+#ifdef Q_OS_LINUX
+    // GenericConfigLocation follows XDG_CONFIG_HOME on Linux only.
+    void migratesLinpaintSettings()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QByteArray saved = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
+
+        QVERIFY(!Settings::migrateLegacy()); // nothing to migrate
+        QVERIFY(QDir().mkpath(dir.path() + QStringLiteral("/linpaint")));
+        QFile legacy(dir.path() + QStringLiteral("/linpaint/settings.ini"));
+        QVERIFY(legacy.open(QIODevice::WriteOnly));
+        legacy.write("[View]\nTheme=dark\n");
+        legacy.close();
+
+        QCOMPARE(Settings::filePath(), dir.path() + QStringLiteral("/sevenpaint/settings.ini"));
+        QVERIFY(Settings::migrateLegacy());
+        QVERIFY(QFileInfo::exists(Settings::filePath()));
+        QCOMPARE(readSettings(Settings::filePath()).theme, ThemeMode::Dark);
+        QVERIFY(!Settings::migrateLegacy()); // never overwrites
+
+        if (saved.isNull())
+            qunsetenv("XDG_CONFIG_HOME");
+        else
+            qputenv("XDG_CONFIG_HOME", saved);
+    }
+#endif
+
     void legacyIniParses()
     {
         QTemporaryDir dir;
