@@ -101,6 +101,18 @@ private slots:
             QVERIFY(button->isHidden());
     }
 
+    // Platform themes (Plasma's in particular) give widget classes their own
+    // font; the theme must override those so the ribbon keeps Paint's 9 pt.
+    void uiFontOverridesPlatformClassFonts()
+    {
+        QApplication::setFont(QFont(QStringLiteral("Serif"), 14), "QToolButton");
+        QApplication::setFont(QFont(QStringLiteral("Serif"), 14), "QLabel");
+        MainWindow window;
+        QCOMPARE(QApplication::font("QToolButton"), QApplication::font());
+        QCOMPARE(QApplication::font("QLabel"), QApplication::font());
+        QCOMPARE(QApplication::font().pointSize(), 9);
+    }
+
     void screenshotForComparison()
     {
         const QString path = qEnvironmentVariable("LINPAINT_SCREENSHOT");

@@ -4,10 +4,12 @@
 #include <QApplication>
 #include <QFile>
 #include <QFont>
+#include <QEvent>
 #include <QFontDatabase>
 #include <QPalette>
 #include <QStyleFactory>
 #include <QStyleHints>
+#include <QWidget>
 
 // resources.qrc is compiled into the static UI library, so its initialiser is
 // only pulled in when something references it.
@@ -41,6 +43,63 @@ void watchColorScheme(QApplication &app)
                          if (s_mode == ThemeMode::Auto)
                              applyTheme(app, ThemeMode::Auto);
                      });
+}
+
+// Widget classes the platform theme can give their own font (Qt fills a
+// per-class font table from QPlatformTheme::font()). Plasma's theme fills them
+// from kdeglobals, so without overriding them the ribbon, labels and status bar
+// would use the desktop font (often 10-11 pt) instead of Paint's 9 pt.
+constexpr const char *kThemedFontClasses[] = {
+    "QMenu",          "QMenuBar",        "QMenuItem",         "QMessageBox",
+    "QLabel",         "QTipLabel",       "QStatusBar",        "QMdiSubWindowTitleBar",
+    "QDockWidgetTitle", "QPushButton",   "QCheckBox",         "QRadioButton",
+    "QToolButton",    "QAbstractItemView", "QListView",       "QHeaderView",
+    "QListBox",       "QComboMenuItem",  "QComboLineEdit",    "QSmallFont",
+    "QMiniFont",      "QAbstractButton", "QTabBar",           "QComboBox",
+    "QLineEdit",      "QAbstractSpinBox", "QGroupBox",
+};
+
+QFont paintUiFont()
+{
+    // Paint uses Segoe UI 9 pt; QFont(family) alone would default to 12 pt.
+    return QFont(uiFontFamily(), 9);
+}
+
+void applyUiFont()
+{
+    const QFont font = paintUiFont();
+    QApplication::setFont(font);
+    for (const char *cls : kThemedFontClasses) {
+        if (QApplication::font(cls) != font)
+            QApplication::setFont(font, cls);
+    }
+}
+
+// A platform theme change (e.g. the desktop font changed) rebuilds Qt's
+// per-class font table, dropping the overrides above; put them back.
+class ThemeFontGuard : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::ThemeChange && watched->isWidgetType()
+            && static_cast<QWidget *>(watched)->isWindow()
+            && QApplication::font("QToolButton") != paintUiFont())
+            applyUiFont();
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+void guardUiFont(QApplication &app)
+{
+    static bool installed = false;
+    if (installed)
+        return;
+    installed = true;
+    app.installEventFilter(new ThemeFontGuard(&app));
 }
 
 QString firstFamilyContaining(const QString &needle)
@@ -81,6 +140,11 @@ QStringList loadBundledFonts()
 
 QString uiFontFamily()
 {
+    // Paint's own UI font when the system has it; Selawik (bundled) is its
+    // metric-compatible stand-in.
+    static const bool hasSegoe = QFontDatabase::hasFamily(QStringLiteral("Segoe UI"));
+    if (hasSegoe)
+        return QStringLiteral("Segoe UI");
     const QString family = firstFamilyContaining(QStringLiteral("Selawik"));
     return family.isEmpty() ? QStringLiteral("Sans Serif") : family;
 }
@@ -154,8 +218,6 @@ void applyTheme(QApplication &app, ThemeMode mode)
 {
     s_mode = mode;
     loadBundledFonts();
-    // Paint uses Segoe UI 9 pt; QFont(family) alone would default to 12 pt.
-    app.setFont(QFont(uiFontFamily(), 9));
     app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 
     const UiPalette ui = uiPalette(mode);
@@ -187,6 +249,9 @@ void applyTheme(QApplication &app, ThemeMode mode)
     }
     app.setPalette(palette);
     app.setStyleSheet(themeStyleSheet(ui.dark));
+    // After setStyle(): changing the style rebuilds Qt's per-class font table.
+    applyUiFont();
+    guardUiFont(app);
 
     if (mode == ThemeMode::Light || mode == ThemeMode::Dark)
         QGuiApplication::styleHints()->setColorScheme(
