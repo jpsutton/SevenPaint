@@ -496,6 +496,9 @@ void TextTool::drawOverlay(QPainter &painter, const ViewTransform &view)
     setupLayout(layout);
     layoutText(layout);
     const QPointF origin(m_rect.x() + 2, m_rect.y() + 2);
+    // QTextLayout::draw uses the painter pen as text colour. The canvas
+    // painter inherits the widget palette (light text in dark theme), so set it.
+    painter.setPen(m_editor->state.color1.toQColor());
     if (m_cursor != m_anchor) {
         QTextLayout::FormatRange range;
         range.start = std::min(m_cursor, m_anchor);
