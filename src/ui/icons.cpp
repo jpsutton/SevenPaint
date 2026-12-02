@@ -739,7 +739,7 @@ public:
 
     QString key() const override
     {
-        return QStringLiteral("linpaint-icon:%1:%2:%3")
+        return QStringLiteral("sevenpaint-icon:%1:%2:%3")
             .arg(m_name)
             .arg(m_size)
             .arg(m_dark ? 1 : 0);

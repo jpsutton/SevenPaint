@@ -13,7 +13,7 @@
 
 // resources.qrc is compiled into the static UI library, so its initialiser is
 // only pulled in when something references it.
-static void initLinpaintResources()
+static void initSevenPaintResources()
 {
     Q_INIT_RESOURCE(resources);
 }
@@ -115,7 +115,7 @@ QString firstFamilyContaining(const QString &needle)
 
 QStringList loadBundledFonts()
 {
-    initLinpaintResources();
+    initSevenPaintResources();
     if (!s_fontFamilies.isEmpty())
         return s_fontFamilies;
 
@@ -157,7 +157,7 @@ QString textFontFamily()
 
 QString themeStyleSheet(bool dark)
 {
-    initLinpaintResources();
+    initSevenPaintResources();
     QFile file(dark ? QStringLiteral(":/qss/dark.qss") : QStringLiteral(":/qss/light.qss"));
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
         return {};

@@ -89,7 +89,7 @@ MainWindow::MainWindow(QWidget *parent)
     // Client-side decorations: Paint's own title bar and a thin border. The
     // window manager still moves, resizes and snaps the window.
     m_customFrame = m_editor->state.customTitleBar
-        && qEnvironmentVariableIsEmpty("LINPAINT_NATIVE_DECORATIONS");
+        && qEnvironmentVariableIsEmpty("SEVENPAINT_NATIVE_DECORATIONS");
     if (m_customFrame) {
         setWindowFlag(Qt::FramelessWindowHint, true);
         updateFrameMargins();

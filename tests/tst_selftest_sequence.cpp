@@ -19,6 +19,7 @@
 #include "selftest_sequence.h"
 
 #include <QFileInfo>
+#include <QPainter>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -75,8 +76,11 @@ private slots:
     void operationSequence();
 };
 
-// Text and the filled circle are rasterised differently by Qt and cairo/Pango.
-// Observed: mean 1.54, max 255 (a shifted glyph edge can flip a pixel fully).
+// The shapes are compared with the legacy image; the text ("Paint F" in the
+// default sans font, below y = 96) is not, since what it looks like depends on
+// which fonts the system has. For the text the test only checks that about as
+// much ink was drawn. Qt and cairo rasterise the circle edge a little
+// differently, hence the tolerance.
 void TstSelfTestSequence::patternWithinTolerance()
 {
     Editor ed;
@@ -90,8 +94,29 @@ void TstSelfTestSequence::patternWithinTolerance()
                            [&drawn](const selftest::SnapshotInfo &info) { drawn = info.image; });
 
     QVERIFY(QFileInfo::exists(dir.filePath(QStringLiteral("00-pattern.png"))));
-    expectTolerant(drawn, loadGolden(QStringLiteral("golden/legacy/selftest/00-pattern.png")),
-                   2.0, 255, QStringLiteral("pattern"));
+    const QImage golden = loadGolden(QStringLiteral("golden/legacy/selftest/00-pattern.png"));
+    QCOMPARE(drawn.size(), golden.size());
+
+    constexpr int textTop = 96;
+    const QRect textBand(0, textTop, drawn.width(), drawn.height() - textTop);
+    auto withoutText = [&textBand](QImage image) {
+        QPainter(&image).fillRect(textBand, Qt::white);
+        return image;
+    };
+    expectTolerant(withoutText(drawn), withoutText(golden), 1.0, 255, QStringLiteral("pattern shapes"));
+
+    auto ink = [&textBand](const QImage &image) {
+        int dark = 0;
+        for (int y = textBand.top(); y <= textBand.bottom(); ++y)
+            for (int x = textBand.left(); x <= textBand.right(); ++x)
+                dark += qGray(image.pixel(x, y)) < 128;
+        return dark;
+    };
+    const int drawnInk = ink(drawn);
+    const int goldenInk = ink(golden);
+    QVERIFY2(drawnInk > goldenInk / 2 && drawnInk < goldenInk * 2,
+             qPrintable(QStringLiteral("pattern text: %1 dark pixels, legacy has %2")
+                            .arg(drawnInk).arg(goldenInk)));
 }
 
 void TstSelfTestSequence::operationSequence()

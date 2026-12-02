@@ -3,8 +3,8 @@
 
 Usage: generate_icons.py SVG OUT_DIR MAGICK
 
-Writes linpaint.ico (Windows) and linpaint.icns (macOS) next to each other.
-This is driven by the optional `linpaint-icons` CMake target and is only run
+Writes sevenpaint.ico (Windows) and sevenpaint.icns (macOS) next to each other.
+This is driven by the optional `sevenpaint-icons` CMake target and is only run
 when ImageMagick is available. Normal builds use the committed files.
 """
 
@@ -75,9 +75,9 @@ def main() -> int:
     out_dir = Path(sys.argv[2]).resolve()
     magick = sys.argv[3]
     out_dir.mkdir(parents=True, exist_ok=True)
-    make_ico(magick, svg, out_dir / "linpaint.ico")
-    make_icns(magick, svg, out_dir / "linpaint.icns")
-    print(f"wrote {out_dir / 'linpaint.ico'} and {out_dir / 'linpaint.icns'}")
+    make_ico(magick, svg, out_dir / "sevenpaint.ico")
+    make_icns(magick, svg, out_dir / "sevenpaint.icns")
+    print(f"wrote {out_dir / 'sevenpaint.ico'} and {out_dir / 'sevenpaint.icns'}")
     return 0
 
 

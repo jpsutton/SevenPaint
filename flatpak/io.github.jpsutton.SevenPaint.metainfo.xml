@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.jpsutton.SevenPaint</id>
+  <name>SevenPaint</name>
+  <summary>Create and edit drawings, the Windows 7 Paint way</summary>
+  <developer id="io.github.jpsutton">
+    <name>Jared Sutton</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <description>
+    <p>
+      SevenPaint is Windows 7 Paint, re-implemented in Qt 6: the ribbon, all nine
+      brushes and artistic media, the 23 live shapes, text, free-form and
+      rectangular selections, rotate, flip, resize and skew, and the original
+      palette, zoom presets and keyboard shortcuts.
+    </p>
+    <p>
+      It opens and saves PNG, JPEG, BMP (monochrome, 16, 256 and 24-bit), GIF,
+      TIFF and ICO files, and follows the desktop's light or dark theme.
+    </p>
+    <p>
+      SevenPaint is based on linpaint by Akshay Gopinath, a GTK 3 re-implementation
+      built by studying the original program's behaviour. It is not affiliated
+      with or endorsed by Microsoft.
+    </p>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A drawing in the light theme</caption>
+      <image>https://raw.githubusercontent.com/jpsutton/SevenPaint/main/docs/screenshots/sevenpaint-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The dark theme</caption>
+      <image>https://raw.githubusercontent.com/jpsutton/SevenPaint/main/docs/screenshots/sevenpaint-dark.png</image>
+    </screenshot>
+  </screenshots>
+  <launchable type="desktop-id">io.github.jpsutton.SevenPaint.desktop</launchable>
+  <url type="homepage">https://github.com/jpsutton/SevenPaint</url>
+  <url type="bugtracker">https://github.com/jpsutton/SevenPaint/issues</url>
+  <url type="vcs-browser">https://github.com/jpsutton/SevenPaint</url>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Graphics</category>
+    <category>2DGraphics</category>
+    <category>RasterGraphics</category>
+  </categories>
+  <provides>
+    <binary>sevenpaint</binary>
+  </provides>
+  <releases>
+    <release version="7.0.0" date="2026-12-02"/>
+  </releases>
+</component>

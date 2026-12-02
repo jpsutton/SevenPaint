@@ -4,7 +4,7 @@
 # CMakeLists.txt). Windows and macOS use Qt's own deployment script, which
 # wraps windeployqt / macdeployqt at install time.
 
-function(linpaint_add_deploy_script target)
+function(sevenpaint_add_deploy_script target)
     if(NOT WIN32 AND NOT APPLE)
         return()
     endif()
