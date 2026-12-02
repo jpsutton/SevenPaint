@@ -260,6 +260,6 @@ jobs:
           status=0
           for f in golden-*.txt; do
             [ "$f" = golden-linux-appimage.txt ] && continue
-            diff -u golden-linux-appimage.txt "$f" || status=1
+            diff -u --strip-trailing-cr golden-linux-appimage.txt "$f" || status=1
           done
           exit $status

@@ -74,6 +74,8 @@ def png_pixels(data: bytes) -> bytes:
     return struct.pack(">II", width, height) + bytes(out)
 
 
+# "\n" line ends on every platform, so the manifests compare byte for byte.
+sys.stdout.reconfigure(newline="\n")
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "golden" / "qt"
 for path in sorted(root.rglob("*.png")):
     name = path.name
