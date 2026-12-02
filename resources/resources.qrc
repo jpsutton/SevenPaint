@@ -1,0 +1,19 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/">
+        <file>fonts/Carlito-Regular.ttf</file>
+        <file>fonts/Carlito-Bold.ttf</file>
+        <file>fonts/Carlito-Italic.ttf</file>
+        <file>fonts/Carlito-BoldItalic.ttf</file>
+        <file>fonts/Selawik-Regular.ttf</file>
+        <file>fonts/Selawik-Bold.ttf</file>
+        <file>fonts/Selawik-Light.ttf</file>
+        <file>fonts/Selawik-Semibold.ttf</file>
+        <file>fonts/Selawik-Semilight.ttf</file>
+        <file>fonts/OFL-Carlito.txt</file>
+        <file>fonts/OFL-Selawik.txt</file>
+        <file alias="app.svg">../flatpak/io.github.jpsutton.Linpaint.svg</file>
+        <file>qss/light.qss</file>
+        <file>qss/dark.qss</file>
+    </qresource>
+</RCC>

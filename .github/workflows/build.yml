@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging, qt6-port]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -10,89 +10,249 @@ on:
 permissions:
   contents: read
 
+env:
+  QT_VERSION: '6.12.0'
+
 jobs:
-  binary:
-    name: Binary (${{ matrix.arch }})
+  build:
+    name: Build (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+          - label: Linux-x86_64
+            os: ubuntu-24.04
+            arch: linux_gcc_64
+            exe: ./build/linpaint
+            python: python3
+          - label: Linux-arm64
+            os: ubuntu-24.04-arm
+            arch: linux_arm64
+            exe: ./build/linpaint
+            python: python3
+          - label: Windows-x64
+            os: windows-latest
+            arch: win64_msvc2022_64
+            exe: build/linpaint.exe
+            python: python
+          - label: macOS
+            os: macos-latest
+            arch: clang_64
+            exe: build/linpaint.app/Contents/MacOS/linpaint
+            python: python3
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install build dependencies
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libgtk-3-dev librsvg2-common xvfb xauth
+            build-essential cmake ninja-build pkg-config \
+            libgl1-mesa-dev libxkbcommon-dev xvfb xauth
+
+      - name: Set up MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.arch }}
+          cache: true
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: make -j"$(nproc)"
+        run: cmake --build build --parallel
 
-      - name: Smoke test
+      - name: Check for legacy toolkit identifiers
+        run: cmake --build build --target check-no-gtk
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Convert smoke test
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: |
-          xvfb-run -a ./linpaint --convert flatpak/org.linpaint.Paint.svg out.bmp bmp24
+          "${{ matrix.exe }}" --convert tests/fixtures/photo.png out.bmp bmp24
           test "$(head -c2 out.bmp)" = BM
 
-      - name: Package
-        run: |
-          name="linpaint-${GITHUB_REF_NAME//\//-}-linux-${{ matrix.arch }}"
-          mkdir "$name"
-          cp linpaint linpaint.desktop README.md "$name/"
-          tar -czf "$name.tar.gz" "$name"
-          echo "NAME=$name" >> "$GITHUB_ENV"
+      - name: Golden hash manifest
+        shell: bash
+        run: ${{ matrix.python }} tests/hash_goldens.py build/tests/selftest-out > "golden-${{ matrix.label }}.txt"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.NAME }}
-          path: ${{ env.NAME }}.tar.gz
+          name: golden-${{ matrix.label }}
+          path: golden-${{ matrix.label }}.txt
+
+  consistency:
+    name: Cross-OS golden consistency
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: golden-*
+          merge-multiple: true
+      - name: Compare golden hashes
+        run: |
+          ls -l golden-*.txt
+          for f in golden-*.txt; do
+            case "$f" in
+              golden-Linux-x86_64.txt) continue ;;
+            esac
+            diff -u golden-Linux-x86_64.txt "$f"
+          done
+
+  package-linux:
+    name: Package Linux
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: linux_gcc_64
+          cache: true
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build libgl1-mesa-dev libfuse2
+      - name: Build and install
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/AppDir/usr"
+          cmake --build build --parallel
+          cmake --install build
+      - name: AppImage
+        # Optional: an AppImage needs FUSE or extraction to run. A failure
+        # here must not stop the tarball below.
+        continue-on-error: true
+        run: |
+          curl -fL -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fL -o linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt
+          export PATH="$PWD:$PATH"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          VERSION="${{ github.ref_name }}" ./linuxdeploy.AppImage --appdir AppDir \
+            --desktop-file AppDir/usr/share/applications/io.github.jpsutton.Linpaint.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/scalable/apps/io.github.jpsutton.Linpaint.svg \
+            --plugin qt --output appimage
+      - name: Tarball
+        run: |
+          ref="${GITHUB_REF_NAME//\//-}"
+          name="linpaint-${ref}-linux-x86_64"
+          mkdir "$name"
+          cp -r AppDir/usr/bin AppDir/usr/share "$name/"
+          tar -czf "$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: |
+            *.AppImage
+            *.tar.gz
+          if-no-files-found: error
+
+  package-windows:
+    name: Package Windows
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+      - name: Deploy
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/linpaint.exe dist/
+          windeployqt --release --no-translations --no-opengl-sw dist/linpaint.exe
+      - name: Zip
+        run: Compress-Archive -Path dist/* -DestinationPath linpaint-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-package
+          path: linpaint-windows-x64.zip
+
+  package-macos:
+    name: Package macOS
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: clang_64
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+      - name: DMG
+        run: |
+          macdeployqt build/linpaint.app -dmg -always-overwrite
+          if [ -f build/linpaint.dmg ]; then
+            mv build/linpaint.dmg linpaint-macos.dmg
+          else
+            mv linpaint.dmg linpaint-macos.dmg
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-package
+          path: linpaint-macos.dmg
 
   flatpak:
-    name: Flatpak (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+    name: Flatpak
+    needs: build
+    runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.12
       options: --privileged
     steps:
       - uses: actions/checkout@v7
-
-      # Builds flatpak/org.linpaint.Paint.yml and uploads the bundle as an artifact
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@933e9e8ca36e85046ebca8e211f0785c6becac40
         with:
-          manifest-path: flatpak/org.linpaint.Paint.yml
-          bundle: linpaint-${{ matrix.arch }}.flatpak
-          arch: ${{ matrix.arch }}
+          manifest-path: flatpak/io.github.jpsutton.Linpaint.yml
+          bundle: linpaint-x86_64.flatpak
+          arch: x86_64
           cache-key: flatpak-builder-${{ github.sha }}
 
   release:
-    name: GitHub release
+    name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [binary, flatpak]
+    needs: [package-linux, package-windows, package-macos, flatpak]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v7
         with:
-          path: dist
           merge-multiple: true
-
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.tar.gz
-            dist/*.flatpak
-          generate_release_notes: true
+            *.tar.gz
+            *.AppImage
+            *.flatpak
+            *.zip
+            *.dmg

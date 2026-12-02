@@ -9,6 +9,7 @@
 *.exe
 *.dll
 *.so
+*.iso
 
 # nix
 result
@@ -42,3 +43,8 @@ venv/
 /flatpak/build-dir/
 /flatpak/repo/
 *.flatpak
+
+# cmake / qt build trees
+/build-*/
+CMakeUserPresets.json
+compile_commands.json

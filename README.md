@@ -1,34 +1,36 @@
 # linpaint: Windows 7 Paint for Linux
 
-A native GTK3/cairo re-implementation of `mspaint.exe` 6.1.7600 (Windows 7 RTM, x64),
+A native Qt 6/C++ re-implementation of `mspaint.exe` 6.1.7600 (Windows 7 RTM, x64),
 built by reverse-engineering the binary in `../mspaint.exe`.
 
 ```
-src/        C sources (≈6.5k lines)
+src/        Qt 6/C++ sources (core, ui, platform, app)
 re/         scripts used for the reverse engineering (no Microsoft code or assets)
 flatpak/    Flatpak manifest, AppStream metainfo and app icon
-default.nix Nix package (wrapGAppsHook3)    shell.nix  dev shell
+default.nix Nix package    shell.nix  dev shell
 ```
 
 ## Build and run
 
-The only build dependencies are a C compiler, `make`, `pkg-config` and the GTK 3 development
-files. Install them with your distro's command below, then build:
+You need a C++20 compiler, CMake 3.21 or later, Ninja, and the Qt 6 development
+files (Qt 6.8 is the minimum; 6.12 LTS is the shipped version). Install them with
+your distro's command below, then build:
 
 ```sh
-make
-./linpaint [file]
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/linpaint [file]
 ```
 
 | Distro | Build dependencies |
 |---|---|
-| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install build-essential pkg-config libgtk-3-dev` |
-| Fedora, RHEL, CentOS Stream | `sudo dnf install gcc make pkgconf-pkg-config gtk3-devel` |
-| Arch, Manjaro, EndeavourOS | `sudo pacman -S --needed base-devel gtk3` |
-| openSUSE Tumbleweed / Leap | `sudo zypper install gcc make pkg-config gtk3-devel` |
-| Void | `sudo xbps-install -S base-devel pkg-config gtk+3-devel` |
-| Alpine | `sudo apk add build-base pkgconf gtk+3.0-dev` |
-| Gentoo | `sudo emerge --ask x11-libs/gtk+:3` (the toolchain is already present) |
+| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install build-essential cmake ninja-build pkg-config qt6-base-dev qt6-svg-dev qt6-image-formats-plugins libgl1-mesa-dev` |
+| Fedora, RHEL, CentOS Stream | `sudo dnf install gcc-c++ cmake ninja-build pkgconf-pkg-config qt6-qtbase-devel qt6-qtsvg-devel qt6-qtimageformats mesa-libGL-devel` |
+| Arch, Manjaro, EndeavourOS | `sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-svg qt6-imageformats` |
+| openSUSE Tumbleweed / Leap | `sudo zypper install gcc-c++ cmake ninja pkg-config qt6-base-devel qt6-svg-devel qt6-imageformats-devel Mesa-libGL-devel` |
+| Void | `sudo xbps-install -S base-devel cmake ninja pkg-config qt6-base-devel qt6-svg-devel qt6-imageformats-devel` |
+| Alpine | `sudo apk add build-base cmake ninja pkgconf qt6-qtbase-dev qt6-qtsvg-dev qt6-qtimageformats-dev mesa-dev` |
+| Gentoo | `sudo emerge --ask dev-qt/qtbase dev-qt/qtsvg dev-qt/qtimageformats` (the toolchain is already present) |
 | NixOS | see below |
 
 These runtime packages are optional:
@@ -36,24 +38,20 @@ These runtime packages are optional:
 - `xdg-utils`: *Send in e-mail*.
 - SANE (`sane-utils` on Debian/Ubuntu, `sane-backends` on Fedora/openSUSE, `sane` on Arch):
   *From scanner or camera*.
-- `librsvg` (usually already installed with GTK): opening SVG files.
 
 ### Installing
 
 ```sh
-make install                                # binary + .desktop file into ~/.local
-sudo make install PREFIX=/usr/local         # or system-wide
+cmake --install build --prefix ~/.local
+sudo cmake --install build --prefix /usr/local
 ```
-
-To add your own compiler flags, set them in the environment, as in `CFLAGS="-O3" make`. Passing
-`make CFLAGS=...` on the command line replaces the GTK include flags and the build fails.
 
 ### NixOS
 
 ```sh
 nix-build              # -> ./result/bin/linpaint (wrapped, recommended)
 # or, for development
-nix-shell --run make   # -> ./linpaint
+nix-shell --run 'cmake -S . -B build -G Ninja && cmake --build build'
 ```
 
 ### Command line
@@ -63,7 +61,7 @@ opening a window.
 
 ## Flatpak
 
-`flatpak/org.linpaint.Paint.yml` builds against the GNOME 51 runtime. You need `flatpak` and
+`flatpak/io.github.jpsutton.Linpaint.yml` builds against the KDE Qt 6 runtime. You need `flatpak` and
 `flatpak-builder` (from your distro, or `flatpak install flathub org.flatpak.Builder`, which then
 runs as `flatpak run org.flatpak.Builder` in place of `flatpak-builder`).
 
@@ -72,8 +70,8 @@ Build and install it for the current user:
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak-builder --user --install --install-deps-from=flathub --force-clean \
-    flatpak/build-dir flatpak/org.linpaint.Paint.yml
-flatpak run org.linpaint.Paint
+    flatpak/build-dir flatpak/io.github.jpsutton.Linpaint.yml
+flatpak run io.github.jpsutton.Linpaint
 ```
 
 ### Distributing
@@ -82,13 +80,13 @@ flatpak run org.linpaint.Paint
 `.flatpak` file you can attach to a GitHub release:
 
 ```sh
-flatpak-builder --repo=flatpak/repo --force-clean flatpak/build-dir flatpak/org.linpaint.Paint.yml
-flatpak build-bundle flatpak/repo linpaint.flatpak org.linpaint.Paint \
+flatpak-builder --repo=flatpak/repo --force-clean flatpak/build-dir flatpak/io.github.jpsutton.Linpaint.yml
+flatpak build-bundle flatpak/repo linpaint.flatpak io.github.jpsutton.Linpaint \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
 Users install it with `flatpak install --user linpaint.flatpak`. `--runtime-repo` lets Flatpak
-fetch the GNOME runtime from Flathub automatically. Bundles don't auto-update. Each release means
+fetch the KDE runtime from Flathub automatically. Bundles don't auto-update. Each release means
 building and sharing a new file.
 
 **Your own repository.** Users get updates through `flatpak update`. Build with
@@ -99,12 +97,11 @@ GPG key. Users add it once with `flatpak remote-add`.
 **Flathub.** This reaches the most users and gives you updates and the store listing. Before
 submitting:
 
-1. Change the app ID to one you can prove you own. For this repo that is
-   `io.github.Thingybob8055.linux_paint` (Flathub turns `-` into `_`). Rename it in the manifest,
-   the metainfo, the three file names under `flatpak/`, and `gtk_application_new()` in
-   `src/main.c`.
+1. The app ID is `io.github.jpsutton.Linpaint`; change it if you publish under a different
+   account. It appears in the manifest, the metainfo, the file names under `flatpak/`, the
+   desktop file, and `AppId` in `src/core/appinfo.h`.
 2. Point the manifest's source at a tagged release instead of the local directory:
-   `type: git`, `url: https://github.com/Thingybob8055/linux-paint.git`, `tag: v6.1`, `commit: <sha>`.
+   `type: git`, `url: <your repository>`, `tag: v7.0`, `commit: <sha>`.
 3. Add screenshots, and a `<project_license>` once the project has a license, to the metainfo.
    Check the result with `flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest
    <manifest>`.
@@ -113,12 +110,11 @@ submitting:
 
 ### Sandbox limitations
 
-- *Set as desktop background* calls `gsettings`. That only changes the sandbox's private settings,
-  so it reports success but the wallpaper stays the same. The fix is the wallpaper portal
-  (`org.freedesktop.portal.Wallpaper`).
+- *Set as desktop background* uses the wallpaper portal when available and falls back to
+  `gsettings`. Inside Flatpak only the portal can change the real wallpaper.
 - *From scanner or camera* is unavailable, because `scanimage` isn't in the runtime.
-- Open/Save use the GTK file dialog rather than the portal file chooser, so the manifest grants
-  `--filesystem=home`. Switching to `GtkFileChooserNative` would allow a tighter sandbox.
+- Open/Save use the Qt file chooser, which is portal-backed inside Flatpak. The manifest grants
+  Pictures and Documents for the recent-pictures list and drag-and-drop paths.
 
 ## How the original was analysed
 
@@ -172,7 +168,8 @@ submitting:
 - **Colours:** Size gallery; Colour 1 and 2 (right mouse button draws with colour 2 throughout); Edit colours, which fills the 10-slot custom row and is remembered.
 - **Text:** font, size, Bold/Italic/Underline/Strikethrough, opaque or transparent background. Selection, caret navigation, and clipboard work inside the box.
 - **View:** Zoom in/out/100%, zoom slider, Ctrl+wheel; Rulers; Gridlines; Status bar (cursor position, selection size, image size, file size); Full screen; Thumbnail window.
-- **Theme (Linux addition):** View → Theme → Auto / Light / Dark. Auto follows the desktop, live: the GTK theme and `color-scheme` from the Settings portal (also inside the Flatpak), falling back to GTK's own settings. Light or dark is detected from the theme's text colour, so any theme works (adw-gtk3, Catppuccin, Breeze-Dark, ...). Light and Dark force Adwaita / Adwaita-dark. The choice is saved as `Theme=` in `settings.ini`.
+- **Theme (Linux addition):** View → Theme → Auto / Light / Dark. Auto follows the desktop, live, through `QStyleHints::colorScheme` and the Settings portal `color-scheme` key. Light and Dark force the matching scheme. The choice is saved as `Theme=` in `settings.ini`.
+- **Title bar:** Paint draws its own title bar like the original (app icon, quick access toolbar, title, minimize/maximize/close). The desktop still moves, resizes and snaps the window. To use the desktop's native frame instead, set `CustomTitleBar=false` under `[View]` in `settings.ini`, or start with `LINPAINT_NATIVE_DECORATIONS=1`.
 - **File:** New, Open, Save, Save as (PNG, JPEG, 24-bit/256/16-colour/monochrome BMP, GIF, TIFF), Print, Page setup, Print preview, Set as desktop background (Fill/Tile/Centre, through GNOME `gsettings`), Properties (units in/cm/px, black-and-white conversion, Default), Recent pictures, drag-and-drop open, save-changes prompt.
 - **Canvas:** resize by dragging the edge handles; 50-level undo/redo.
 - **Shortcuts:** Ctrl+N/O/S/P/Z/Y/X/C/V/A/E/W/R/G, Ctrl+Shift+X, F11, F12, Ctrl+PgUp/PgDn, Ctrl +/−, Delete, Esc.

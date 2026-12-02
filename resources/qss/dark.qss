@@ -1,0 +1,38 @@
+/* linpaint: dark theme (Linux addition). Same structure as light.qss. */
+
+QTabBar#ribbonTabBar::tab {
+    background: transparent;
+    color: #C8CED6;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    padding: 3px 13px 4px 13px;
+    margin: 0px 1px 0px 1px;
+}
+
+QTabBar#ribbonTabBar::tab:selected {
+    background: #30343B;
+    border-color: #454B55;
+    color: #E6E9EE;
+}
+
+QTabBar#ribbonTabBar::tab:hover:!selected {
+    background: #2F3640;
+    border-color: #3B4350;
+}
+
+QFrame#shapeGallery {
+    background: #1F2329;
+    border: 1px solid #454B55;
+}
+
+QStatusBar {
+    background: #262A30;
+    border-top: 1px solid #454B55;
+    color: #E6E9EE;
+}
+
+QStatusBar::item {
+    border: none;
+}

@@ -1,0 +1,36 @@
+app-id: io.github.jpsutton.Linpaint
+runtime: org.kde.Platform
+runtime-version: '6.12'
+sdk: org.kde.Sdk
+command: linpaint
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Qt uses the file chooser portal inside Flatpak. Keep Pictures visible for
+  # the recent-pictures list and drag-and-drop paths.
+  - --filesystem=xdg-pictures
+modules:
+  - name: linpaint
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_TESTING=OFF
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - .git
+          - build
+          - build-*
+          - linpaint
+          - result
+          - .flatpak-builder
+          - flatpak/build-dir
+          - flatpak/repo
+          - '*.flatpak'
+          - '*.AppImage'
+          - '*.tar.gz'
+          - '*.zip'
+          - '*.dmg'

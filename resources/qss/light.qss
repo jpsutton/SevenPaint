@@ -1,0 +1,39 @@
+/* linpaint: light theme, modelled on Paint in Windows 7. The ribbon body,
+   buttons and group captions are painted in code (src/ui/ribbon). */
+
+QTabBar#ribbonTabBar::tab {
+    background: transparent;
+    color: #3C3C3C;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    padding: 3px 13px 4px 13px;
+    margin: 0px 1px 0px 1px;
+}
+
+QTabBar#ribbonTabBar::tab:selected {
+    background: #FFFFFF;
+    border-color: #DADBDC;
+    color: #1E1E1E;
+}
+
+QTabBar#ribbonTabBar::tab:hover:!selected {
+    background: #F2F7FD;
+    border-color: #E3EAF3;
+}
+
+QFrame#shapeGallery {
+    background: #FFFFFF;
+    border: 1px solid #C6CCD4;
+}
+
+QStatusBar {
+    background: #F0F0F0;
+    border-top: 1px solid #D7D7D7;
+    color: #262626;
+}
+
+QStatusBar::item {
+    border: none;
+}
