@@ -18,7 +18,7 @@ check() {
 }
 
 # The version lives in CMakeLists.txt; the packaging files that repeat it must agree.
-# shellcheck disable=SC2329 # called through check()
+# shellcheck disable=SC2317,SC2329 # called through check()
 versions_agree() {
   local version
   version=$(scripts/ci/version.sh) || return 1
