@@ -245,4 +245,16 @@ inline void runFullSequence(lp::Editor &ed, const QString &outDir, const Snapsho
     runOperationSequence(ed, outDir, fn, 1);
 }
 
+// The same run starting from a given pattern image instead of drawing it. The
+// drawn pattern has text, which each platform's fonts render differently; a
+// fixed start keeps the whole run comparable across platforms.
+inline void runSequenceFrom(lp::Editor &ed, const QImage &pattern, const QString &outDir,
+                            const SnapshotFn &fn)
+{
+    ed.setImage(pattern.convertToFormat(QImage::Format_ARGB32_Premultiplied));
+    ed.undoClear();
+    snapshotStep(ed, outDir, 0, QStringLiteral("pattern"), fn);
+    runOperationSequence(ed, outDir, fn, 1);
+}
+
 } // namespace selftest

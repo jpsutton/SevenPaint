@@ -7,8 +7,9 @@
 #     for a release (comes from staging, carries an unreleased version). build.yml
 #     builds every package for the same pull request.
 #
-# A pull request that only touches docs skips the build. It still reports (as
-# skipped), which satisfies the required checks, so the PR can merge.
+# A pull request that only touches docs (Markdown, docs/) runs nothing but the
+# `changes` job; the skipped jobs still report, which satisfies the required
+# checks, so the PR can merge.
 name: checks
 
 on:
@@ -28,35 +29,21 @@ env:
   QT_VERSION: 6.12.1
 
 jobs:
-  # Whether the pull request changes anything besides docs (Markdown, docs/ and
-  # screenshots). Anything else, a manual run, or a PR too big to list counts as source.
+  # Whether the pull request changes anything besides docs (scripts/ci/changes.sh).
   changes:
     runs-on: ubuntu-latest
     outputs:
       source: ${{ steps.files.outputs.source }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           CHANGED: ${{ github.event.pull_request.changed_files }}
-        run: |
-          set -euo pipefail
-          source=false
-          if [ -z "$PR" ] || [ "$CHANGED" -ge 3000 ]; then
-            source=true
-          else
-            # Renames list both names, so moving a source file into docs/ counts.
-            while IFS= read -r f; do
-              case $f in
-                docs/*|*.md) ;;
-                *) source=true ;;
-              esac
-            done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
-                       -q '.[] | .filename, (.previous_filename // empty)')
-          fi
-          echo "source=$source" >> "$GITHUB_OUTPUT"
-          [ "$source" = true ] || echo "Docs only: skipping the build" >> "$GITHUB_STEP_SUMMARY"
+        run: scripts/ci/changes.sh
 
   # main only takes what staging has: changes go feature branch -> staging -> main.
   source-branch:
@@ -75,8 +62,13 @@ jobs:
 
   # A release is tagged v<version>, so a pull request into main needs a version
   # that has not been released yet.
+  # A docs-only pull request into main doesn't release (release.yml), so it needs no
+  # new version.
   version:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    needs: changes
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'main'
+          && needs.changes.outputs.source != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

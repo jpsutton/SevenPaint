@@ -11,6 +11,7 @@
 #include <QIcon>
 #include <QTimer>
 
+#include <cstdio>
 #include <cstring>
 
 int main(int argc, char **argv)
@@ -44,11 +45,24 @@ int main(int argc, char **argv)
 
     // SEVENPAINT_SELFTEST=<dir>: after the window exists (and the event loop has
     // settled), run the scripted sequence, write the PNGs, then quit.
+    // SEVENPAINT_SELFTEST_START=<png> starts from that image instead of drawing
+    // the pattern (CI compares the run across platforms).
     const QByteArray selftestDir = qgetenv("SEVENPAINT_SELFTEST");
     if (!selftestDir.isEmpty()) {
         const QString outDir = QString::fromLocal8Bit(selftestDir);
-        QTimer::singleShot(500, &window, [&window, outDir] {
-            selftest::runFullSequence(*window.editor(), outDir, {});
+        const QString start = qEnvironmentVariable("SEVENPAINT_SELFTEST_START");
+        QTimer::singleShot(500, &window, [&window, outDir, start] {
+            if (start.isEmpty()) {
+                selftest::runFullSequence(*window.editor(), outDir, {});
+            } else {
+                const QImage pattern(start);
+                if (pattern.isNull()) {
+                    std::fprintf(stderr, "sevenpaint: cannot read %s\n", qPrintable(start));
+                    QCoreApplication::exit(1);
+                    return;
+                }
+                selftest::runSequenceFrom(*window.editor(), pattern, outDir, {});
+            }
             QCoreApplication::quit();
         });
     }

@@ -9,6 +9,8 @@
 #include <QStyleHints>
 #include <QString>
 
+#include <string>
+
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -62,12 +64,11 @@ bool sendMailWithAttachment(const QString &path)
         return false;
 
     const QString nativePath = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
-    const std::wstring widePath(reinterpret_cast<const wchar_t *>(nativePath.utf16()),
-                                static_cast<size_t>(nativePath.size()));
+    std::wstring widePath = nativePath.toStdWString();
 
     MapiFileDescW file = {};
     file.nPosition = static_cast<ULONG>(-1);
-    file.lpszPathName = const_cast<LPWSTR>(widePath.c_str());
+    file.lpszPathName = widePath.data();
 
     MapiMessageW message = {};
     message.lpFiles = &file;
@@ -80,13 +81,13 @@ bool sendMailWithAttachment(const QString &path)
         ok = sendMailW(0, 0, &message, MAPI_LOGON_UI | MAPI_DIALOG, 0) == SUCCESS_SUCCESS;
 
     } else if (auto sendMailA = reinterpret_cast<ULONG(WINAPI *)(LHANDLE, ULONG_PTR,
-                                                                 lpMapiMessageA, FLAGS, ULONG)>(
+                                                                 lpMapiMessage, FLAGS, ULONG)>(
                    reinterpret_cast<void *>(GetProcAddress(mapi, "MAPISendMail")))) {
-        const QByteArray ansiPath = nativePath.toLocal8Bit();
-        MapiFileDescA fileA = {};
+        QByteArray ansiPath = nativePath.toLocal8Bit();
+        MapiFileDesc fileA = {};
         fileA.nPosition = static_cast<ULONG>(-1);
-        fileA.lpszPathName = const_cast<LPSTR>(ansiPath.constData());
-        MapiMessageA messageA = {};
+        fileA.lpszPathName = ansiPath.data();
+        MapiMessage messageA = {};
         messageA.lpFiles = &fileA;
         messageA.nFileCount = 1;
         ok = sendMailA(0, 0, &messageA, MAPI_LOGON_UI | MAPI_DIALOG, 0) == SUCCESS_SUCCESS;
@@ -113,11 +114,10 @@ public:
         if (!QFileInfo::exists(path))
             return false;
         writeWallpaperStyle(mode);
-        const QString nativePath = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
-        const BOOL ok = SystemParametersInfoW(
-            SPI_SETDESKWALLPAPER, 0,
-            reinterpret_cast<PVOID>(const_cast<wchar_t *>(nativePath.utf16())),
-            SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE);
+        std::wstring nativePath =
+            QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()).toStdWString();
+        const BOOL ok = SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, nativePath.data(),
+                                              SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE);
         return ok != FALSE;
     }
 
