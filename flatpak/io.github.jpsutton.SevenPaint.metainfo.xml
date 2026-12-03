@@ -48,6 +48,7 @@
     <binary>sevenpaint</binary>
   </provides>
   <releases>
+    <release version="7.0.1" date="2026-12-03"/>
     <release version="7.0.0" date="2026-12-02"/>
   </releases>
 </component>
