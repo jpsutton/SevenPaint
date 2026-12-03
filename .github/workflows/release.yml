@@ -22,6 +22,13 @@
 # workflow_dispatch is a dry run for testing: it signs the artifacts of the given
 # build run (or the newest build of the branch's head) and uploads the result as an
 # artifact, without tagging or releasing.
+#
+# workflow_dispatch with attach=true repairs a release that went out without some
+# files (for example a signing job that never got a runner): it signs the artifacts
+# of the given build run and uploads them to the existing v<version> release,
+# replacing files of the same name, and regenerates SHA256SUMS. It never tags and
+# never notifies jpsutton/arch-repo. Run it on the branch whose CMakeLists.txt has
+# the version that was released.
 name: release
 
 on:
@@ -32,6 +39,10 @@ on:
       run:
         description: "build.yml run ID to sign (default: the newest build of this commit)"
         required: false
+      attach:
+        description: "Upload to the existing v<version> release instead of a dry run (needs run)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # tag and release
@@ -51,11 +62,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       INPUT_RUN: ${{ github.event.inputs.run }}
+      INPUT_ATTACH: ${{ github.event.inputs.attach }}
     outputs:
       release: ${{ steps.build.outputs.release }}
       run: ${{ steps.build.outputs.run }}
       version: ${{ steps.build.outputs.version }}
       dry_run: ${{ steps.build.outputs.dry_run }}
+      attach: ${{ steps.build.outputs.attach }}
       macos: ${{ steps.build.outputs.macos }}
       windows: ${{ steps.build.outputs.windows }}
       flatpak: ${{ steps.build.outputs.flatpak }}
@@ -69,6 +82,7 @@ jobs:
         id: build
         run: |
           set -euo pipefail
+          attach=false
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
             dry_run=false
             head=$(git rev-parse HEAD^2 2>/dev/null) || {
@@ -84,6 +98,11 @@ jobs:
             run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --commit "$head" \
                     --json databaseId,event \
                     -q 'map(select(.event == "pull_request")) | .[0].databaseId')
+          elif [ "$INPUT_ATTACH" = true ]; then
+            dry_run=false
+            attach=true
+            head=$GITHUB_SHA
+            run=${INPUT_RUN:?attach needs the build run ID}
           else
             dry_run=true
             head=$GITHUB_SHA
@@ -129,14 +148,21 @@ jobs:
             fi
           done
           version=$(scripts/ci/version.sh)
-          if [ "$dry_run" = false ] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+          tagged=false
+          git rev-parse -q --verify "refs/tags/v$version" >/dev/null && tagged=true
+          if [ "$dry_run" = false ] && [ "$attach" = false ] && [ "$tagged" = true ]; then
             echo "::error::v$version is already released"
+            exit 1
+          fi
+          if [ "$attach" = true ] && [ "$tagged" = false ]; then
+            echo "::error::v$version is not released; nothing to attach to"
             exit 1
           fi
           {
             echo "run=$run"
             echo "version=$version"
             echo "dry_run=$dry_run"
+            echo "attach=$attach"
           } >> "$GITHUB_OUTPUT"
           echo "Build run $run for $head, releasing v$version (dry run: $dry_run)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -240,14 +266,20 @@ jobs:
           compression-level: 0
 
       - name: Tag
-        if: needs.prepare.outputs.dry_run == 'false'
+        if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.attach != 'true'
         run: |
           set -euo pipefail
           git tag "v$VERSION" "$GITHUB_SHA"
           git push origin "v$VERSION"
 
+      - name: Attach to the existing release
+        if: needs.prepare.outputs.attach == 'true'
+        run: |
+          set -euo pipefail
+          gh release upload "v$VERSION" -R "$GITHUB_REPOSITORY" --clobber dist/*
+
       - name: GitHub Release
-        if: needs.prepare.outputs.dry_run == 'false'
+        if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.attach != 'true'
         run: |
           set -euo pipefail
           gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
@@ -256,7 +288,7 @@ jobs:
       # Start jpsutton/arch-repo's publish workflow so the pacman repository updates.
       # Needs a fine-grained token with Actions: read and write on that repository.
       - name: Update the pacman repository
-        if: needs.prepare.outputs.dry_run == 'false'
+        if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.attach != 'true'
         env:
           ARCH_REPO_DISPATCH_TOKEN: ${{ secrets.ARCH_REPO_DISPATCH_TOKEN }}
         run: |
