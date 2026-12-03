@@ -169,7 +169,7 @@ jobs:
   sign-macos:
     needs: prepare
     if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.macos == 'true'
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
