@@ -3,7 +3,7 @@
 # Builds SevenPaint from the source tree this file is in (release CI). pacman
 # updates it from the jpsutton repository (https://github.com/jpsutton/arch-repo).
 pkgname=sevenpaint
-pkgver=7.0.0
+pkgver=7.0.1
 pkgrel=1
 pkgdesc="Windows 7 Paint, re-implemented in Qt 6"
 arch=('x86_64')

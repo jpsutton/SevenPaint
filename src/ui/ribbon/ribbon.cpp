@@ -484,6 +484,11 @@ Ribbon::Ribbon(QWidget *parent)
     m_tabBar->setObjectName(QStringLiteral("ribbonTabBar"));
     m_tabBar->setDrawBase(false);
     m_tabBar->setExpanding(false);
+    // Ribbon tabs never scroll: the bar always takes its full size hint, and
+    // that hint is refreshed whenever a tab is shown or hidden.
+    m_tabBar->setUsesScrollButtons(false);
+    m_tabBar->setElideMode(Qt::ElideNone);
+    m_tabBar->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_tabBar->setFocusPolicy(Qt::NoFocus);
     m_tabRowLayout->addWidget(m_tabBar, 0, Qt::AlignBottom);
     m_tabRowLayout->addStretch(1);
@@ -584,6 +589,8 @@ void Ribbon::setTabVisible(RibbonTab *tab, bool visible)
     if (index < 0)
         return;
     m_tabBar->setTabVisible(index, visible);
+    m_tabBar->updateGeometry();
+    m_tabRowLayout->invalidate();
     if (!visible && m_tabBar->currentIndex() == index)
         m_tabBar->setCurrentIndex(0);
 }
