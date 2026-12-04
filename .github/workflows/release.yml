@@ -169,7 +169,12 @@ jobs:
   sign-macos:
     needs: prepare
     if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.macos == 'true'
-    runs-on: macos-15
+    # Intel, on purpose: signing only runs codesign and hdiutil on the arm64 app built
+    # by build.yml, never the app itself. GitHub's arm64 macOS pool (macos-latest,
+    # macos-15, ...) often runs out of capacity and cancels queued jobs after about
+    # 15 minutes without a runner; at that point the release is already out, so a
+    # missed signing job means repairing it with attach.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
