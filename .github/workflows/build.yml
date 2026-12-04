@@ -6,6 +6,9 @@
 #     linux-arch      Arch package, republished by jpsutton/arch-repo
 #   best effort (a release ships them if they built):
 #     linux-appimage-arm64, flatpak, windows, macos
+#   macos is also a required check on main (branch protection), so the pull request
+#   cannot merge without it. GitHub's arm64 macOS runners sometimes never pick the
+#   job up; re-run it on the pull request rather than release without macOS.
 #
 # Every job that runs the tests also hashes the self-test images; `goldens` checks
 # that all platforms drew the same pixels (best effort too).
